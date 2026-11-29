@@ -660,7 +660,12 @@ class AndroidMediaSink(
         try {
             val speakerphoneCall = config.audioType == "telephony" &&
                 appContext != null && BydBluetoothSuspend.isSuspendedByUs(appContext)
-            if (config.audioType == "telephony" && !speakerphoneCall) enterCommunicationMode(id)
+            // JAECOO: skip MODE_IN_COMMUNICATION — it pairs with silenced VOICE_COMMUNICATION capture.
+            if (config.audioType == "telephony" && !speakerphoneCall &&
+                !JaecooTelephonyMic.skipCommunicationMode()
+            ) {
+                enterCommunicationMode(id)
+            }
             val uplink = microphoneUplinks.computeIfAbsent(id) {
                 MicrophoneUplink(config, onAudioDiagnostic,
                     speakerphoneCall = speakerphoneCall,

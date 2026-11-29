@@ -77,17 +77,15 @@ mutes media volume on transient loss and may re-request focus on
 `jaecoo/assets/diplay-settings-defaults.json` does **not** turn on phone-audio
 route or call speakerphone.
 
-## Decision (2026-11-29, updated after ear check)
+## Decision (2026-11-29, updated after live call)
 
-1. **Downlink / headrest:** done by existing usage. No PHONE twin of the nav
-   `DesayAudioAttributes` / BUS02 recipe. Document `BUS03_PHONE` as the call bus.
-2. **Do not** invent stream-63-only or BUS02-prefer for calls on this HU.
-3. **Still need JePlay work (not settings)** for reliable product behaviour:
-   mic source vs OEM, music resume (`setSourceStatus`/borrow or call-state
-   pause/play + focus reassert), and only then optional DSP `CHANNEL_PHONE` if
-   a live call shows amp/ECNR gaps.
-4. Settings (`call_echo_cancellation`, etc.) remain useful for mic echo; they
-   do not change bus routing.
+1. **Downlink / headrest:** done by existing `USAGE_VOICE_COMMUNICATION` →
+   `BUS03_PHONE`. No PHONE twin of the nav BUS02 recipe.
+2. **Uplink:** JePlay overlay uses OEM plain `MIC` + no communication mode
+   (`JaecooTelephonyMic`, 0.2.21.47) after `VOICE_COMMUNICATION` was silenced.
+3. **Still open after mic works:** music resume polish; optional DSP
+   `CHANNEL_PHONE`; Telecom self-managed call if silencing persists.
+4. Settings (`call_echo_cancellation`, etc.) do not change bus routing.
 
 ## Source chats
 
@@ -159,21 +157,19 @@ phone/HFP call is active. HAL hears the cabin mic; the app client gets zeros.
 OEM CarPlay is `sharedUserId=system` and uses plain **`MIC`** without
 `MODE_IN_COMMUNICATION` — different privilege/path.
 
-**Next JePlay changes to try (code, not settings alone):**
+**Fix shipped in JePlay 0.2.21.47:** `JaecooTelephonyMic` — telephony uses plain
+`MIC`, skips `MODE_IN_COMMUNICATION`, leaves platform AEC/NS off (OEM-like).
+Hooks in `MicrophoneUplink` / `AndroidMediaSink` (`// JAECOO`).
 
-1. On Jaecoo/Desay telephony: use `AudioSource.MIC` (OEM), skip
-   `MODE_IN_COMMUNICATION` (telecom already owns call audio).
-2. Optionally hold self-managed Telecom (`phone_audio_route_experimental`) so
-   JePlay is a call participant and may escape silencing — verify on car.
-3. Re-test: stats must show non-silent `peakDbfs` and AudioService
-   `silenced:false`.
+**Re-test on car:** `Microphone: stats … source=MIC … peakDbfs=` must not stay
+`silent`; AudioService session `silenced:false`.
 
 Media came back after hangup (`audioType=media` ~17:28:12); full resume/focus
 reassert still worth a dedicated check.
 
 ### Still open
 
-- [ ] Ship/test MIC + no `MODE_IN_COMMUNICATION` on Jaecoo telephony.
-- [ ] Try `phone_audio_route_experimental` mid-call (`silenced`?).
+- [ ] Confirm 0.2.21.47 uplink on a real call (not silenced).
+- [ ] If still silenced: try `phone_audio_route_experimental`.
 - [ ] DSP `CHANNEL_PHONE` only if amp/ECNR still wrong after mic works.
 - [ ] Optional OEM CarPlay mid-call dump for mic parity.

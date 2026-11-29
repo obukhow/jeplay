@@ -81,6 +81,7 @@ internal class MicrophoneUplink(
                 speakerphoneCall = speakerphoneCall,
                 carPhoneState = PhoneAudioRoute.carPlayCallsUseCarAudio(),
                 geelyHeadUnit = com.shilapi.xcertplay.network.GeelyHeadUnit.detected,
+                oemPlainMic = JaecooTelephonyMic.useOemMicPath(), // JAECOO
             )
             // The Geely/Lynk head unit only opens the microphone for the voice-communication
             // source; its voice-recognition source records silence, so Siri never hears.
@@ -110,6 +111,7 @@ internal class MicrophoneUplink(
             runCatching { onDiagnostic(message) }
         }
         val bufferSize = maxOf(minBuffer * 2, config.frameBytes * 4)
+        if (source == MediaRecorder.AudioSource.MIC) stats.useMicSource()
         // Some head units throw on VOICE_RECOGNITION at build(); VOICE_COMMUNICATION works there.
         val nextRecorder = createRecorder(source, channelMask, bufferSize)
             ?: if (source == MediaRecorder.AudioSource.VOICE_RECOGNITION) {
@@ -205,6 +207,12 @@ internal class MicrophoneUplink(
             // In the car's phone audio state its own processing handles echo and noise, and was only measured
             // with the platform effects off.
             Log.i(TAG, "microphone effects left to the car's phone audio state")
+            return emptyList()
+        }
+        // JAECOO: OEM call path has no platform AEC/NS on the recorder; attaching them paired with
+        // VOICE_COMMUNICATION on a silenced session. Keep Speex (if enabled) as the only software path.
+        if (config.audioType == "telephony" && JaecooTelephonyMic.useOemMicPath()) {
+            Log.i(TAG, "microphone effects left off (Jaecoo OEM call path)")
             return emptyList()
         }
         var aec: AudioEffect? = null
@@ -525,7 +533,14 @@ internal class MicrophoneUplink(
  * service ends up with, gives a normal level with no clipping, and the car still suppresses the far end's
  * echo on it. Geely/Lynk head units record silence on VOICE_RECOGNITION, so they keep the old choice.
  */
-internal fun telephonyMicrophoneSource(speakerphoneCall: Boolean, carPhoneState: Boolean, geelyHeadUnit: Boolean): Int = when {
+internal fun telephonyMicrophoneSource(
+    speakerphoneCall: Boolean,
+    carPhoneState: Boolean,
+    geelyHeadUnit: Boolean,
+    oemPlainMic: Boolean = false,
+): Int = when {
+    // JAECOO / Desay OEM: plain MIC (see JaecooTelephonyMic). Wins over phone-state VOICE_RECOGNITION.
+    oemPlainMic -> MediaRecorder.AudioSource.MIC
     carPhoneState && !geelyHeadUnit -> MediaRecorder.AudioSource.VOICE_RECOGNITION
     speakerphoneCall -> MediaRecorder.AudioSource.MIC
     else -> MediaRecorder.AudioSource.VOICE_COMMUNICATION
