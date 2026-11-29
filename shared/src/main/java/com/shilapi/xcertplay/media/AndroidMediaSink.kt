@@ -126,7 +126,12 @@ internal class AudioFocusCoordinator(
     @Synchronized
     fun acquire(track: AudioTrack, channel: AudioChannel, attributes: AudioAttributes) {
         if (closed) return
-        if (channel == AudioChannel.NAVIGATION) {
+        // JAECOO: call downlink shares nav focus so BUS02 unlocks (phone bus is silent without HFP).
+        val navFocus =
+            channel == AudioChannel.NAVIGATION ||
+                (channel == AudioChannel.PHONE &&
+                    com.shilapi.xcertplay.media.JaecooCallAudio.routeCallViaNavHeadrest())
+        if (navFocus) {
             // Always request nav focus (even when media focus is off). Desay keeps BUS02 silent
             // until a USAGE_ASSISTANCE_NAVIGATION_GUIDANCE focus owner exists; the volume knob
             // "test tone" is what temporarily creates that owner today.
@@ -672,6 +677,10 @@ class AndroidMediaSink(
             if (config.audioType == "telephony") {
                 JaecooCallAudio.onTelephonyStarted(appContext)
             }
+            // JAECOO: Enhanced Siri pauses wake capture while Siri's uplink owns the mic.
+            if (config.audioType == "speechrecognition") {
+                com.shilapi.xcertplay.siri.DesayEnhancedSiri.onSpeechRecognitionStarted()
+            }
             // JAECOO: skip MODE_IN_COMMUNICATION — it pairs with silenced VOICE_COMMUNICATION capture.
             if (config.audioType == "telephony" && !speakerphoneCall &&
                 !JaecooTelephonyMic.skipCommunicationMode()
@@ -699,6 +708,10 @@ class AndroidMediaSink(
             microphoneUplinks.remove(id)?.close()
         } finally {
             restoreAudioMode(id)
+            // JAECOO: resume Hey Siri as soon as Siri's mic uplink ends (no 20 s wait).
+            if (id.audioType == "speechrecognition") {
+                com.shilapi.xcertplay.siri.DesayEnhancedSiri.onSpeechRecognitionStopped()
+            }
         }
     }
 
@@ -2199,6 +2212,10 @@ private class AudioRenderer(
             preferNavGuidanceBus(built)
         }
         if (mappedChannel == AudioChannel.PHONE) {
+            // JAECOO: pin to BUS02 headrest — BUS03 phone-bus-speaker is missing without HFP.
+            if (JaecooCallAudio.routeCallViaNavHeadrest()) {
+                preferNavGuidanceBus(built)
+            }
             val listener = AudioRouting.OnRoutingChangedListener { routing -> checkCallRoute(routing.routedDevice) }
             if (runCatching { built.addOnRoutingChangedListener(listener, Handler(Looper.getMainLooper())) }.isSuccess) {
                 routingListener = listener
@@ -2385,6 +2402,10 @@ private class AudioRenderer(
     ): AudioAttributes = when (selection.channel) {
         AudioChannel.NAVIGATION -> DesayAudioAttributes.withNavigationSource(attributes)
         AudioChannel.MEDIA -> DesayAudioAttributes.withMediaStream(attributes)
+        // JAECOO: call downlink uses the proven nav headrest recipe while HFP is held off.
+        AudioChannel.PHONE ->
+            if (JaecooCallAudio.routeCallViaNavHeadrest()) DesayAudioAttributes.telephonyDownlink(attributes)
+            else attributes
         else -> attributes
     }
 
@@ -2701,6 +2722,10 @@ private class AudioRenderer(
         playbackStarted = true
         // Re-pin after play(); some Desay policies ignore preferredDevice set while stopped.
         if (mappedChannel == AudioChannel.NAVIGATION) preferNavGuidanceBus(track)
+        // JAECOO: same re-pin for call-via-nav-headrest.
+        if (mappedChannel == AudioChannel.PHONE && JaecooCallAudio.routeCallViaNavHeadrest()) {
+            preferNavGuidanceBus(track)
+        }
         reportNavigationPlayback(track)
         if (rebufferCount > 0 && rebufferRecoverReportCount < MAX_REBUFFER_REPORTS) {
             rebufferRecoverReportCount++

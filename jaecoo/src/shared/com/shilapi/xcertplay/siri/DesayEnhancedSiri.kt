@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  * While CarPlay is attached and the setting is on: capture PCM, feed
  * [EnhanceSiriController.inputData], and on wake-word fire
- * [onVoiceActivation] (CarPlay `siriAction = 4` + sample index).
+ * [onVoiceActivation] (CarPlay button Siri 2→3 after mic release).
  *
  * Models stay on the head unit ([DesayEnhancedSiriNative.MODEL_PATHS]);
  * natives come from the APK jniLibs folder or OEM system paths.
@@ -36,21 +36,29 @@ object DesayEnhancedSiri {
     private const val SAMPLE_RATE = 16_000
     private const val ENCODING = AudioFormat.ENCODING_PCM_16BIT
     private const val FRAME_MILLIS = 20
-    private const val RESTART_AFTER_DETECT_MILLIS = 20_000L
 
     /**
-     * Wait after releasing our AudioRecord before opening Siri.
-     * Without this, CarPlay speechrecognition opens on a dead path
-     * (`peakDbfs=-90`); the wheel button works because our mic is already free.
+     * Wait after [AudioRecord] is fully released before opening Siri.
+     * Opening while our wake capture still holds MIC leaves speechrecognition silent.
      */
-    private const val MIC_RELEASE_SETTLE_MS = 400L
+    private const val MIC_RELEASE_SETTLE_MS = 500L
 
     /**
-     * If a capture path stays silent this long, try the next source.
-     * On this HU the carstate 8ch MIC array opens but feeds zeros to apps;
-     * cabin wake (Alice / VR spotter) uses plain mono [MediaRecorder.AudioSource.MIC].
+     * If the phone never opens a speechrecognition uplink after wake (dismissed /
+     * ignored), resume listening. When uplink does start, restart happens on stop
+     * instead — no fixed 20 s dead time.
+     */
+    private const val RESTART_IF_NO_SIRI_MIC_MS = 3_500L
+
+    /** Brief pause after Siri uplink ends before grabbing MIC for the next wake. */
+    private const val RESTART_AFTER_SIRI_MIC_MS = 400L
+
+    /**
+     * If a capture path stays this quiet, try the next source.
+     * peak=1 is HAL noise floor on this HU, not real speech — treat as silent.
      */
     private const val SILENT_FAILOVER_FRAMES = 100 // ~2 s at 20 ms
+    private const val HEARD_PEAK_MIN = 64
 
     private val handler = Handler(Looper.getMainLooper())
     private val lock = Any()
@@ -64,17 +72,23 @@ object DesayEnhancedSiri {
     private var attached = false
     /** After a wake, stop/start alone leaves MVW soft-exhausted (msg 40010); recreate. */
     private var recreateController = false
+    /** Wake fired; waiting for CarPlay speechrecognition start/stop (or fallback). */
+    private var awaitingSiriMic = false
+    private var siriMicActive = false
 
     private val detectionCallback = VoiceDetectionCallback { sampleIndex ->
         Log.i(TAG, "wake word sampleIndex=$sampleIndex")
-        val callback = synchronized(lock) { onVoiceActivation }
-        // Free AudioRecord *before* opening Siri. Opening first left the
-        // speechrecognition uplink at peakDbfs=-90 while the wheel path worked.
-        releaseMicForSiri()
-        handler.postDelayed({
-            val sent = runCatching { callback?.invoke(sampleIndex) == true }.getOrDefault(false)
-            Log.i(TAG, "siri open after mic release sent=$sent sampleIndex=$sampleIndex")
-        }, MIC_RELEASE_SETTLE_MS)
+        val callback: ((Long) -> Boolean)?
+        val captureThread: Thread?
+        synchronized(lock) {
+            callback = onVoiceActivation
+            captureThread = beginReleaseForSiriLocked()
+        }
+        // Always finish release + open Siri on the main handler so we can join the
+        // capture thread (JNI may invoke this from that same thread during inputData).
+        handler.post {
+            finishReleaseAndOpenSiri(captureThread, callback, sampleIndex)
+        }
     }
 
     fun available(context: Context): Boolean {
@@ -111,6 +125,8 @@ object DesayEnhancedSiri {
         synchronized(lock) {
             attached = false
             onVoiceActivation = null
+            awaitingSiriMic = false
+            siriMicActive = false
             handler.removeCallbacksAndMessages(null)
             stopEngineLocked(restartLater = false)
             app = null
@@ -130,9 +146,59 @@ object DesayEnhancedSiri {
         }
     }
 
+    /**
+     * CarPlay opened the speechrecognition uplink (Siri is listening).
+     * Drop wake capture so it cannot starve the uplink (wheel button or Hey Siri).
+     */
+    fun onSpeechRecognitionStarted() {
+        synchronized(lock) {
+            siriMicActive = true
+            awaitingSiriMic = true
+            handler.removeCallbacks(fallbackRestartRunnable)
+            if (engineRunning || capturing.get()) {
+                Log.i(TAG, "speechrecognition uplink started; releasing wake mic")
+                // Do not clearHandler — a Hey Siri open may still be posted.
+                beginReleaseForSiriLocked(clearHandler = false)
+            } else {
+                Log.i(TAG, "speechrecognition uplink started; wake already idle")
+            }
+        }
+    }
+
+    /**
+     * CarPlay closed speechrecognition. Resume Hey Siri promptly (no 20 s wait).
+     */
+    fun onSpeechRecognitionStopped() {
+        synchronized(lock) {
+            val wasActive = siriMicActive || awaitingSiriMic
+            siriMicActive = false
+            awaitingSiriMic = false
+            handler.removeCallbacks(fallbackRestartRunnable)
+            if (!wasActive || !attached) return
+            Log.i(TAG, "speechrecognition uplink ended; restarting wake soon")
+            scheduleRestartLocked(RESTART_AFTER_SIRI_MIC_MS)
+        }
+    }
+
+    private val fallbackRestartRunnable = Runnable {
+        synchronized(lock) {
+            if (!attached || siriMicActive) return@synchronized
+            if (!awaitingSiriMic) return@synchronized
+            awaitingSiriMic = false
+            Log.i(TAG, "no speechrecognition uplink after wake; restarting listen")
+            if (JaecooSettings.enhancedSiri(app ?: return@synchronized)) {
+                startEngineLocked()
+            }
+        }
+    }
+
     private fun startEngineLocked() {
         val ctx = app ?: return
         if (engineRunning) return
+        if (awaitingSiriMic || siriMicActive) {
+            Log.i(TAG, "skip start; Siri mic handoff in progress")
+            return
+        }
         if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO)
             != PackageManager.PERMISSION_GRANTED) {
             Log.w(TAG, "RECORD_AUDIO missing")
@@ -179,53 +245,72 @@ object DesayEnhancedSiri {
                 .onFailure { Log.w(TAG, "stopEnhancedSiri failed", it) }
         }
         engineRunning = false
-        // Join outside callers that already hold [lock] only when not on capture thread.
         if (thread != null && thread !== Thread.currentThread()) {
-            // Best-effort; stop() path can afford a short wait.
             runCatching { thread.join(500) }
         }
         if (restartLater && attached) {
-            scheduleRestartLocked()
+            scheduleRestartLocked(RESTART_AFTER_SIRI_MIC_MS)
         }
     }
 
     /**
-     * Stops capture + MVW and joins the record thread so AudioRecord is released
-     * before CarPlay opens speechrecognition. Safe from the MVW callback thread.
+     * Stops MVW + capture without joining (may run on the capture thread).
+     * @return the capture thread to join from another thread.
      */
-    private fun releaseMicForSiri() {
-        val thread = synchronized(lock) {
-            capturing.set(false)
-            val t = recordThread
-            recordThread = null
-            val c = controller
-            if (engineRunning && c != null) {
-                runCatching { c.stopEnhancedSiri() }
-                    .onFailure { Log.w(TAG, "stopEnhancedSiri failed", it) }
-                engineRunning = false
-            }
-            // Next start must new up the JNI controller — reuse after 40010 never wakes.
-            recreateController = true
-            if (attached) scheduleRestartLocked()
-            t
+    private fun beginReleaseForSiriLocked(clearHandler: Boolean = true): Thread? {
+        capturing.set(false)
+        val thread = recordThread
+        recordThread = null
+        val c = controller
+        if (engineRunning && c != null) {
+            runCatching { c.stopEnhancedSiri() }
+                .onFailure { Log.w(TAG, "stopEnhancedSiri failed", it) }
+            engineRunning = false
         }
-        if (thread != null && thread !== Thread.currentThread()) {
-            val joined = runCatching { thread.join(1_500) }.isSuccess && !thread.isAlive
-            Log.i(TAG, "mic released for Siri uplink joined=$joined")
-        } else {
-            Log.i(TAG, "mic release requested (no capture thread)")
+        recreateController = true
+        awaitingSiriMic = true
+        if (clearHandler) {
+            siriMicActive = false
+            handler.removeCallbacksAndMessages(null)
         }
+        return thread
     }
 
-    private fun scheduleRestartLocked() {
+    private fun finishReleaseAndOpenSiri(
+        captureThread: Thread?,
+        callback: ((Long) -> Boolean)?,
+        sampleIndex: Long,
+    ) {
+        if (captureThread != null && captureThread.isAlive) {
+            val joined = runCatching { captureThread.join(2_000) }.isSuccess && !captureThread.isAlive
+            Log.i(TAG, "mic released for Siri uplink joined=$joined")
+        } else {
+            Log.i(TAG, "mic released for Siri uplink (capture already done)")
+        }
+        handler.postDelayed({
+            val sent = runCatching { callback?.invoke(sampleIndex) == true }.getOrDefault(false)
+            Log.i(TAG, "siri open after mic release sent=$sent sampleIndex=$sampleIndex")
+            synchronized(lock) {
+                if (!attached) return@synchronized
+                // Resume wake if the phone never takes the mic (wheel-free open failed, etc.).
+                handler.removeCallbacks(fallbackRestartRunnable)
+                handler.postDelayed(fallbackRestartRunnable, RESTART_IF_NO_SIRI_MIC_MS)
+            }
+        }, MIC_RELEASE_SETTLE_MS)
+    }
+
+    private fun scheduleRestartLocked(delayMs: Long) {
+        handler.removeCallbacks(fallbackRestartRunnable)
         handler.removeCallbacksAndMessages(null)
         handler.postDelayed({
             synchronized(lock) {
-                if (attached && JaecooSettings.enhancedSiri(app ?: return@synchronized)) {
+                if (attached && !siriMicActive && !awaitingSiriMic &&
+                    JaecooSettings.enhancedSiri(app ?: return@synchronized)
+                ) {
                     startEngineLocked()
                 }
             }
-        }, RESTART_AFTER_DETECT_MILLIS)
+        }, delayMs)
     }
 
     private fun startCaptureLocked(engine: EnhanceSiriController) {
@@ -263,8 +348,8 @@ object DesayEnhancedSiri {
     }
 
     /**
-     * Feeds [engine] until stopped, read error, or [SILENT_FAILOVER_FRAMES] of peak=0.
-     * @return true if any non-zero PCM was seen (keep this source).
+     * Feeds [engine] until stopped, read error, or [SILENT_FAILOVER_FRAMES] below [HEARD_PEAK_MIN].
+     * @return true if any real PCM was seen (keep this source).
      */
     private fun runCapture(
         engine: EnhanceSiriController,
@@ -285,13 +370,16 @@ object DesayEnhancedSiri {
                     engine.inputData(buffer, read)
                     val framePeak = pcmPeak(buffer, read)
                     peak = maxOf(peak, framePeak)
-                    if (framePeak > 0) {
+                    if (framePeak >= HEARD_PEAK_MIN) {
                         heard = true
                         silentStreak = 0
                     } else if (!heard) {
                         silentStreak++
                         if (silentStreak >= SILENT_FAILOVER_FRAMES) {
-                            Log.w(TAG, "capture peak=0 for ${silentStreak} frames via=$label")
+                            Log.w(
+                                TAG,
+                                "capture peak<$HEARD_PEAK_MIN for $silentStreak frames via=$label",
+                            )
                             break
                         }
                     }
