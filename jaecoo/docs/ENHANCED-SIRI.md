@@ -1,8 +1,8 @@
 # Continuous «Hey Siri» / «Привет, Siri»
 
-Status: **implemented (experimental)**; **v0.2.21.47** ships the full native
-dep set (`iFlyNLI` / `websockets` / `w_ivpr`). Needs an in-car confirmation
-pass (logcat `listening language=en-US`, then a wake hit).
+Status: **implemented (experimental)**; **v0.2.21.50** captures the cabin **8ch
+MIC** array (carstate path), downmixes to mono for iFlytek MVW, logs
+`capture peak=` / `silenced=`. Needs an in-car confirmation pass.
 
 UI: Settings → **«Слушать „Привет, Siri“» / Hey Siri listen (experimental)**.
 Off by default. Needs `RECORD_AUDIO`. Description shows `natives=…; models=…`.
@@ -44,9 +44,11 @@ Without a model directory the toggle stays inert (`models=missing`).
 
 1. Load deps then `enhancesiri_jni` from APK `jniLibs` or OEM
    `/product|/system|/vendor/lib64` and leftover Desay CarPlay install dirs.
-2. While CarPlay is attached and the setting is on: `AudioRecord`
-   `VOICE_RECOGNITION`, **16 kHz mono PCM16**, 20 ms frames →
-   `EnhanceSiriController.inputData`.
+2. While CarPlay is attached and the setting is on: `AudioRecord` prefers
+   cabin **MIC 8ch @ 16 kHz** (mask `0x3FC`, same as carstate), downmixes the
+   loudest channel to **mono PCM16**, 20 ms frames →
+   `EnhanceSiriController.inputData`. Falls back to mono MIC, then
+   `VOICE_RECOGNITION`.
 3. Language: prefer locale (`ru` → `ru-RU`, `zh` → `zh-CN`, else `en-US`),
    but only if `FirstRes/Res*Siri` exists for that code. Jaecoo firmware checked
    on-device has **only** `ResEnglishSiri` (keywords `hey siri` / `siri`), so a

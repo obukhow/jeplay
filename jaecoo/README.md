@@ -14,7 +14,7 @@ updating when we learn more): **[docs/](docs/)**.
 |------|--------|
 | App name / APK | `JePlay` → artifact `JePlay-<versionName>.apk` |
 | `applicationId` | `ru.jeplay.app` (not upstream `com.shihab.diplay`) |
-| `versionName` | `0.2.21.49` — first three digits track DiPlay upstream; **fourth** is the JePlay-only patch |
+| `versionName` | `0.2.21.50` — first three digits track DiPlay upstream; **fourth** is the JePlay-only patch |
 | `versionCode` | `upstreamCode * 100 + jeplayPatch` (e.g. DiPlay `40` → `4013`) |
 
 When merging a new DiPlay release (e.g. `0.2.22` / code `41`), bump the first three
@@ -34,8 +34,8 @@ Full release steps (bump → assemble → FTP → git tag/push): [deploy.md](dep
 Server layout example:
 
 ```text
-jeplay.ru/version.txt          →  0.2.21.49
-jeplay.ru/download/JePlay-0.2.21.49.apk
+jeplay.ru/version.txt          →  0.2.21.50
+jeplay.ru/download/JePlay-0.2.21.50.apk
 jeplay.ru/download/SHA256SUMS.txt   (optional)
 ```
 
@@ -174,7 +174,8 @@ otherwise iOS never sends lane frames.
 15. Enhanced Siri (experimental): **Hey Siri listen** / «Привет, Siri». OEM `libenhancesiri_jni` + onboard `/product/etc/Res/MVWRes/FirstRes` (see `jaecoo/jni/enhanced-siri/` and [docs/ENHANCED-SIRI.md](docs/ENHANCED-SIRI.md)). Off by default.
 16. Cluster well («колодец»): meter broadcast → resize or **shift** fit; CarLan 721705/721699/721702 «карта есть». [docs/CLUSTER-WELL.md](docs/CLUSTER-WELL.md)
 17. Telephony mic (OEM path): plain `MIC`, no `MODE_IN_COMMUNICATION` —
-    `JaecooTelephonyMic`. Avoids HFP concurrent-capture silence. [docs/AUDIO-PHONE-CALLS.md](docs/AUDIO-PHONE-CALLS.md)
+    `JaecooTelephonyMic`, plus `JaecooHfpCallGuard` (drop HEADSET_CLIENT while
+    CarPlay is up so HFP cannot force `MODE_IN_CALL`). [docs/AUDIO-PHONE-CALLS.md](docs/AUDIO-PHONE-CALLS.md)
 
 ## In-car audio routing check (nav → headrest)
 
