@@ -89,10 +89,12 @@ internal object CarPlayMediaKeys {
             Log.i(TAG, "Desay SMS VR → Siri sent=$sent")
         }
         // JAECOO: OEM Enhanced Siri wake-word ("Hey Siri") while CarPlay is attached.
+        // siriAction=4 alone is ignored unless the phone enabled AUXIN pre-roll; the
+        // wheel path (2→3) is what actually opens Siri on this stack.
         com.shilapi.xcertplay.siri.DesayEnhancedSiri.start(context) { sampleIndex ->
-            val active = synchronized(this) { controller }
-            val sent = active?.requestSiriVoiceActivation(sampleIndex) == true
-            if (!sent) active?.requestSiri() == true else true
+            val active = synchronized(this) { controller } ?: return@start false
+            active.requestSiriVoiceActivation(sampleIndex)
+            active.requestSiri()
         }
         com.shilapi.xcertplay.media.AmbientMusicController.claimPlaybackOwner(next)
         next.playbackListener = { playing ->

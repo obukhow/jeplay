@@ -632,8 +632,9 @@ class CarPlayController(
     }
 
     /**
-     * Opens Siri from a continuous wake-word hit (Enhanced Siri / `siriAction = 4`).
-     * Falls back to the button-style request when the voice-activation command fails.
+     * Queues Enhanced Siri voice activation (`siriAction = 4` + sample index).
+     * Without phone-side AUXIN this is often a no-op; callers should also
+     * [requestSiri] (button 2→3) so Siri still opens.
      */
     fun requestSiriVoiceActivation(sampleIndex: Long): Boolean {
         if (closed) return false
@@ -644,7 +645,7 @@ class CarPlayController(
             }
             true
         } catch (_: Exception) {
-            requestSiri()
+            false
         }
     }
 

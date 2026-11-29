@@ -1,8 +1,8 @@
 # Continuous «Hey Siri» / «Привет, Siri»
 
-Status: **implemented (experimental)**; **v0.2.21.52** captures **mono MIC**
-(same as cabin VR wake on this HU), fails over if `capture peak=` stays 0.
-Needs an in-car confirmation pass.
+Status: **implemented (experimental)**; **v0.2.21.53** — mono MIC wake works;
+on hit also fires button Siri (`siriAction` 2→3) because unsolicited
+`siriAction=4` is ignored without phone AUXIN.
 
 UI: Settings → **«Слушать „Привет, Siri“» / Hey Siri listen (experimental)**.
 Off by default. Needs `RECORD_AUDIO`. Description shows `natives=…; models=…`.
@@ -53,9 +53,9 @@ Without a model directory the toggle stays inert (`models=missing`).
    but only if `FirstRes/Res*Siri` exists for that code. Jaecoo firmware checked
    on-device has **only** `ResEnglishSiri` (keywords `hey siri` / `siri`), so a
    Russian UI locale falls back to **`en-US`**.
-4. On detect: `requestSiriVoiceActivation(sampleIndex)` →
-   `{"type":"requestSiri","params":{"siriAction":4,"sampleIndex":N}}`;
-   fallback to button-style `requestSiri()` on failure.
+4. On detect: send `siriAction=4` + `sampleIndex`, **and** button-style
+   `requestSiri()` (`siriAction` 2→3). Action 4 alone does nothing on this
+   stack without AUXIN; 2→3 is what opens Siri (same as the wheel VR key).
 5. Stop the engine for **20 s** after a hit so CarPlay speech uplink can open
    the mic; then restart if still attached.
 6. Lifecycle: start from `CarPlayMediaKeys.attach`, stop on detach.
@@ -81,7 +81,7 @@ Fan-out means the car’s own assistant also sees the press.
   still be English «Hey Siri» depending on models — device check required.
 - JePlay starts listening on its own (does not wait for iPhone AUXIN_STATE) and
   does not yet answer `PROPERTY_CONFIG_ENHANCE_SIRI_LANGUAGES` in `/info`.
-  Whether the iPhone accepts unsolicited `siriAction=4` is untested.
+  Unsolicited `siriAction=4` is ignored; wake therefore also fires 2→3.
 - Mic conflict with the head-unit voice assistant (Alice / Alisa): an ordinary
   app cannot take the mic; audio focus does not govern recording. Whichever
   opens first may starve the other. Reliable fix: turn off the car wake-word
