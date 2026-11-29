@@ -135,7 +135,7 @@ object DesayEnhancedSiri {
             it.init()
             controller = it
         }
-        val language = wakeLanguage(ctx)
+        val language = wakeLanguage(ctx, modelPath)
         runCatching {
             next.startEnhancedSiri(language, MODE_KEYWORD, modelPath)
         }.onFailure {
@@ -218,14 +218,42 @@ object DesayEnhancedSiri {
         thread.start()
     }
 
-    /** Prefer Russian models on ru locales; OEM also ships en-US / zh-CN. */
-    internal fun wakeLanguage(context: Context): String {
-        val lang = context.resources.configuration.locales[0]?.language
-            ?: Locale.getDefault().language
-        return when (lang) {
+    /**
+     * Language code for [EnhanceSiriController.startEnhancedSiri].
+     *
+     * Jaecoo firmware checked so far only ships [ResEnglishSiri] under FirstRes
+     * (Hey Siri). Prefer a locale match when that Res* folder exists; otherwise
+     * fall back to en-US so wake-word still starts.
+     */
+    internal fun wakeLanguage(
+        context: Context,
+        modelPath: String? = DesayEnhancedSiriNative.findModelPath(),
+    ): String {
+        val preferred = when (
+            context.resources.configuration.locales[0]?.language
+                ?: Locale.getDefault().language
+        ) {
             "ru" -> "ru-RU"
             "zh" -> "zh-CN"
             else -> "en-US"
         }
+        if (modelPath == null) return "en-US"
+        if (hasLanguageRes(modelPath, preferred)) return preferred
+        if (preferred != "en-US" && hasLanguageRes(modelPath, "en-US")) {
+            Log.i(TAG, "no Res* for $preferred under $modelPath; using en-US")
+            return "en-US"
+        }
+        return preferred
+    }
+
+    /** OEM layout: FirstRes/ResEnglishSiri, ResChineseSiri, … */
+    internal fun hasLanguageRes(modelPath: String, language: String): Boolean {
+        val folder = when (language) {
+            "en-US" -> "ResEnglishSiri"
+            "ru-RU" -> "ResRussianSiri"
+            "zh-CN" -> "ResChineseSiri"
+            else -> return false
+        }
+        return java.io.File(modelPath, folder).isDirectory
     }
 }

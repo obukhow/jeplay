@@ -2,12 +2,39 @@
 
 Instructions for coding agents that work on DiPlay.
 
+## Preserve research in `jaecoo/docs/`
+
+**Do not leave reverse-engineering findings, probe results, or architecture
+decisions only in chat.** When you (or a subagent) learn something that affects
+JePlay behaviour — or rules a path out — update the matching note under
+[`jaecoo/docs/`](jaecoo/docs/) in the **same** change set, and link it from
+[`jaecoo/docs/README.md`](jaecoo/docs/README.md) if it is a new topic.
+
+| Doc | Use for |
+|-----|---------|
+| [jaecoo/docs/AUDIO-MEDIA-NAV.md](jaecoo/docs/AUDIO-MEDIA-NAV.md) | Media + nav audio, streams 60/62, BUS02, DSP nav, probes |
+| [jaecoo/docs/AUDIO-PHONE-CALLS.md](jaecoo/docs/AUDIO-PHONE-CALLS.md) | Calls, mic, stream 63, resume/borrow, settings vs code |
+| [jaecoo/docs/CLUSTER-WELL.md](jaecoo/docs/CLUSTER-WELL.md) | Cluster «колодец», resize/shift, CarLan «карта есть» |
+| [jaecoo/docs/HUD-CARLAN.md](jaecoo/docs/HUD-CARLAN.md) | HUD/lanes, home media card, SMS VR keys |
+| [jaecoo/docs/ENHANCED-SIRI.md](jaecoo/docs/ENHANCED-SIRI.md) | «Hey Siri» / «Привет, Siri» continuous listen |
+| [jaecoo/docs/SOFTAP-WIRELESS.md](jaecoo/docs/SOFTAP-WIRELESS.md) | Built-in SoftAP, credentials, wireless failures |
+| [jaecoo/docs/OTHER-DECISIONS.md](jaecoo/docs/OTHER-DECISIONS.md) | Video decode, Android Auto, misc decisions |
+| [jaecoo/README.md](jaecoo/README.md) | Overlay overview, CarLan vs Media publish rules, hooks |
+
+Also bump the short hook list in `jaecoo/README.md` when behaviour ships.
+
+Cite Cursor chats as `[title](uuid)` (no `.jsonl`) inside those docs when useful.
+Absolute extract paths and third-party package names stay in `agent_docs/` only.
+
 ## Local-only notes (`agent_docs/`)
 
 `agent_docs/` is gitignored and stays on this machine. Read it for reverse-engineering
 provenance and where sibling reference trees live (what we copied HUD/Desay behavior
 from). Do **not** put those third-party app names into committed README, UI strings,
 tests, or code comments — keep them in `agent_docs/` only.
+
+Start here: `agent_docs/desay-extracts.md` and the HUD-reference note in the
+same folder (gitignored; do not rename those third-party apps into tracked files).
 
 ## Prefer `jaecoo/` — do not edit upstream by default
 

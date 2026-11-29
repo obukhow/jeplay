@@ -5,7 +5,9 @@ import com.shilapi.xcertplay.hud.JaecooSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -15,6 +17,8 @@ import java.util.Locale
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
 class DesayEnhancedSiriTest {
+    @get:Rule val tmp = TemporaryFolder()
+
     private val app: Context get() = RuntimeEnvironment.getApplication()
 
     @Test fun enhancedSiriDefaultsOff() {
@@ -28,11 +32,23 @@ class DesayEnhancedSiriTest {
         assertFalse(JaecooSettings.enhancedSiri(app))
     }
 
-    @Test fun wakeLanguageUsesRussianWhenLocaleIsRu() {
+    @Test fun wakeLanguageFallsBackToEnglishWhenOnlyEnglishResExists() {
+        val root = tmp.newFolder("FirstRes")
+        java.io.File(root, "ResEnglishSiri").mkdir()
         val config = app.resources.configuration
         config.setLocale(Locale("ru", "RU"))
         app.resources.updateConfiguration(config, app.resources.displayMetrics)
-        assertEquals("ru-RU", DesayEnhancedSiri.wakeLanguage(app))
+        assertEquals("en-US", DesayEnhancedSiri.wakeLanguage(app, root.absolutePath))
+    }
+
+    @Test fun wakeLanguageUsesRussianWhenRussianResExists() {
+        val root = tmp.newFolder("FirstResRu")
+        java.io.File(root, "ResRussianSiri").mkdir()
+        java.io.File(root, "ResEnglishSiri").mkdir()
+        val config = app.resources.configuration
+        config.setLocale(Locale("ru", "RU"))
+        app.resources.updateConfiguration(config, app.resources.displayMetrics)
+        assertEquals("ru-RU", DesayEnhancedSiri.wakeLanguage(app, root.absolutePath))
     }
 
     @Test fun availableIsFalseWithoutNativesOnRobolectric() {

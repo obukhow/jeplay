@@ -5,13 +5,16 @@ an update by keeping this folder and the hooks marked `JAECOO`.
 
 User-facing docs: [README.md](../README.md) · [README.ru.md](../README.ru.md)
 
+Research notes (audio, calls, cluster well, Enhanced Siri, SoftAP, … — keep
+updating when we learn more): **[docs/](docs/)**.
+
 ## Branding & versioning (JePlay)
 
 | Item | Value |
 |------|--------|
 | App name / APK | `JePlay` → artifact `JePlay-<versionName>.apk` |
 | `applicationId` | `ru.jeplay.app` (not upstream `com.shihab.diplay`) |
-| `versionName` | `0.2.21.45` — first three digits track DiPlay upstream; **fourth** is the JePlay-only patch |
+| `versionName` | `0.2.21.46` — first three digits track DiPlay upstream; **fourth** is the JePlay-only patch |
 | `versionCode` | `upstreamCode * 100 + jeplayPatch` (e.g. DiPlay `40` → `4013`) |
 
 When merging a new DiPlay release (e.g. `0.2.22` / code `41`), bump the first three
@@ -31,8 +34,8 @@ Full release steps (bump → assemble → FTP → git tag/push): [deploy.md](dep
 Server layout example:
 
 ```text
-jeplay.ru/version.txt          →  0.2.21.45
-jeplay.ru/download/JePlay-0.2.21.45.apk
+jeplay.ru/version.txt          →  0.2.21.46
+jeplay.ru/download/JePlay-0.2.21.46.apk
 jeplay.ru/download/SHA256SUMS.txt   (optional)
 ```
 
@@ -128,7 +131,7 @@ so HUD showed a single rightmost lane (often with one angle). Fixed in **0.2.21.
 4. Logs: `DiPlay-DesayVdb` (bind / publish failures), `DiPlay-Jaecoo` (guidance sent).
 
 Code: `jaecoo/src/shared/.../hud/DesayVdbClient.kt`, `DesayHudOutput.kt`,
-`media/DesayMediaOutput.kt`.
+`media/DesayMediaOutput.kt`. Research notes: [docs/HUD-CARLAN.md](docs/HUD-CARLAN.md).
 
 ## What this overlay does
 
@@ -142,7 +145,8 @@ Code: `jaecoo/src/shared/.../hud/DesayVdbClient.kt`, `DesayHudOutput.kt`,
    no network ADB). Prefers `wlan1`, 5 GHz / channel 149. SoftAP keeps factory credentials
    (often `HS00…`). Setup detects the SoftAP name first, then asks for that network’s
    password from the iPhone (Wi‑Fi → ⓘ → Password).
-   Code: `JaecooSoftApStarter.kt`, `JaecooSoftApCredentials.kt`.
+   Code: `JaecooSoftApStarter.kt`, `JaecooSoftApCredentials.kt`. Details:
+   [docs/SOFTAP-WIRELESS.md](docs/SOFTAP-WIRELESS.md).
 3. **Dashboard** — CarPlay instrument-cluster scene (stream 111) on a presentation
    display (unchanged).
 
@@ -166,8 +170,9 @@ otherwise iOS never sends lane frames.
 11. `update/*` — jeplay.ru `version.txt` + `download/` instead of GitHub releases
 12. Fresh-install defaults from `jaecoo/assets/diplay-settings-defaults.json` (cluster map/music, FPS 55, `JAECOO_BUILTIN`, …)
 13. `WirelessHotspotMode.JAECOO_BUILTIN` + `CarPlayController` SoftAP start via `JaecooSoftApStarter`
-14. Desay audio tags: nav = usage guidance + legacy stream **62** (OEM does **not** set `key_source_id`; policy derives it — injecting 38 sent guidance to cabin). Media = `USAGE_MEDIA` + stream **60**. Nav tracks prefer `BUS02_NAV_GUIDANCE` (headrest). Settings channel numbers are ignored. Fresh defaults: audio focus **on**, media-key focus **off**. MediaSession publishes title/artist/**artwork**. iPhone `duckAudio`/`unduckAudio` attenuates media
-15. Enhanced Siri (experimental): Settings → Vehicle → Wheel keys → **Hey Siri listen**. Uses OEM `libenhancesiri_jni` + onboard `/product/etc/Res/MVWRes/FirstRes` (see `jaecoo/jni/enhanced-siri/`). Off by default.
+14. Desay audio tags: nav = usage guidance + prefer `BUS02_NAV_GUIDANCE` + DSP nav/VR (do **not** inject stream 62 / `key_source_id=38` from JePlay — that sent guidance to cabin). Media = `USAGE_MEDIA` + stream **60**. Settings channel numbers are ignored. Fresh defaults: audio focus **on**, media-key focus **off**. MediaSession publishes title/artist/**artwork**. iPhone `duckAudio`/`unduckAudio` attenuates media. Details: [docs/AUDIO-MEDIA-NAV.md](docs/AUDIO-MEDIA-NAV.md). Phone/call recipe **not** done yet: [docs/AUDIO-PHONE-CALLS.md](docs/AUDIO-PHONE-CALLS.md)
+15. Enhanced Siri (experimental): **Hey Siri listen** / «Привет, Siri». OEM `libenhancesiri_jni` + onboard `/product/etc/Res/MVWRes/FirstRes` (see `jaecoo/jni/enhanced-siri/` and [docs/ENHANCED-SIRI.md](docs/ENHANCED-SIRI.md)). Off by default.
+16. Cluster well («колодец»): meter broadcast → resize or **shift** fit; CarLan 721705/721699/721702 «карта есть». [docs/CLUSTER-WELL.md](docs/CLUSTER-WELL.md)
 
 ## In-car audio routing check (nav → headrest)
 
