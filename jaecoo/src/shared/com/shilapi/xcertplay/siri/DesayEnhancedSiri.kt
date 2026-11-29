@@ -39,11 +39,11 @@ object DesayEnhancedSiri {
     private const val RESTART_AFTER_DETECT_MILLIS = 20_000L
 
     /**
-     * Cabin array used by `com.desaysv.ivi.vds.carstate` on this HU
-     * (`dumpsys audio`: MIC 8ch @ 16 kHz, channel mask 0x3FC).
+     * If a capture path stays silent this long, try the next source.
+     * On this HU the carstate 8ch MIC array opens but feeds zeros to apps;
+     * cabin wake (Alice / VR spotter) uses plain mono [MediaRecorder.AudioSource.MIC].
      */
-    private const val CABIN_CHANNEL_INDEX_MASK = 0x3FC
-    private const val CABIN_CHANNEL_COUNT = 8
+    private const val SILENT_FAILOVER_FRAMES = 100 // ~2 s at 20 ms
 
     private val handler = Handler(Looper.getMainLooper())
     private val lock = Any()
@@ -179,67 +179,29 @@ object DesayEnhancedSiri {
         if (capturing.getAndSet(true)) return
         val samplesPerFrame = SAMPLE_RATE * FRAME_MILLIS / 1000
         val monoFrameBytes = samplesPerFrame * 2
-        // Prefer the cabin 8ch MIC array (Alice / carstate). Mono VOICE_RECOGNITION
-        // opens a different input that stays active but never hears "Hey Siri".
-        val opened = openCabinArrayRecorder(samplesPerFrame)
-            ?: openMonoRecorder(MediaRecorder.AudioSource.MIC, monoFrameBytes)?.let {
-                CaptureSetup(it, channelCount = 1, label = "MIC-mono")
-            }
-            ?: openMonoRecorder(MediaRecorder.AudioSource.VOICE_RECOGNITION, monoFrameBytes)?.let {
-                CaptureSetup(it, channelCount = 1, label = "VOICE_RECOGNITION-mono")
-            }
-        if (opened == null) {
-            Log.w(TAG, "AudioRecord init failed")
-            capturing.set(false)
-            return
-        }
-        val recorder = opened.recorder
-        val channels = opened.channelCount
-        val interleaveFrameBytes = samplesPerFrame * channels * 2
-        Log.i(
-            TAG,
-            "AudioRecord source=${recorder.audioSource} rate=$SAMPLE_RATE " +
-                "channels=$channels via=${opened.label}",
+        // Same order as cabin VR wake on this HU: mono MIC first, then VOICE_RECOGNITION.
+        val sources = listOf(
+            MediaRecorder.AudioSource.MIC to "MIC-mono",
+            MediaRecorder.AudioSource.VOICE_RECOGNITION to "VOICE_RECOGNITION-mono",
         )
         val thread = Thread({
-            val interleaved = ByteArray(interleaveFrameBytes)
-            val mono = if (channels == 1) interleaved else ByteArray(monoFrameBytes)
-            var frames = 0
-            var peak = 0
             try {
-                recorder.startRecording()
-                while (capturing.get()) {
-                    val read = recorder.read(interleaved, 0, interleaved.size)
-                    if (read > 0) {
-                        val monoBytes = if (channels == 1) {
-                            read
-                        } else {
-                            downmixToMono(interleaved, read, channels, mono)
-                        }
-                        val feed = if (channels == 1) interleaved else mono
-                        engine.inputData(feed, monoBytes)
-                        peak = maxOf(peak, pcmPeak(feed, monoBytes))
-                        frames++
-                        // ~2 s at 20 ms frames — confirm the mic is not silent.
-                        if (frames % 100 == 0) {
-                            val silenced = clientSilenced(recorder)
-                            Log.i(
-                                TAG,
-                                "capture peak=$peak frames=$frames via=${opened.label} " +
-                                    "silenced=$silenced",
-                            )
-                            peak = 0
-                        }
-                    } else if (read < 0) {
-                        Log.w(TAG, "AudioRecord read error=$read")
-                        break
-                    }
+                for ((source, label) in sources) {
+                    if (!capturing.get()) return@Thread
+                    val recorder = openMonoRecorder(source, monoFrameBytes) ?: continue
+                    Log.i(
+                        TAG,
+                        "AudioRecord source=${recorder.audioSource} rate=$SAMPLE_RATE " +
+                            "channels=1 via=$label",
+                    )
+                    val heard = runCapture(engine, recorder, monoFrameBytes, label)
+                    if (heard || !capturing.get()) return@Thread
+                    Log.w(TAG, "capture silent via=$label; trying next source")
                 }
+                Log.w(TAG, "all capture sources silent or unavailable")
             } catch (t: Throwable) {
                 Log.w(TAG, "capture ended: ${t.message}")
             } finally {
-                runCatching { recorder.stop() }
-                runCatching { recorder.release() }
                 capturing.set(false)
             }
         }, "jeplay-enhanced-siri")
@@ -247,36 +209,58 @@ object DesayEnhancedSiri {
         thread.start()
     }
 
-    private data class CaptureSetup(
-        val recorder: AudioRecord,
-        val channelCount: Int,
-        val label: String,
-    )
-
-    /** 8ch cabin MIC via channel-index mask 0x3FC — same path as carstate wake. */
-    private fun openCabinArrayRecorder(samplesPerFrame: Int): CaptureSetup? {
-        val frameBytes = samplesPerFrame * CABIN_CHANNEL_COUNT * 2
-        val format = runCatching {
-            AudioFormat.Builder()
-                .setSampleRate(SAMPLE_RATE)
-                .setEncoding(ENCODING)
-                .setChannelIndexMask(CABIN_CHANNEL_INDEX_MASK)
-                .build()
-        }.getOrNull() ?: return null
-        val bufferSize = frameBytes * 8
-        val recorder = runCatching {
-            AudioRecord.Builder()
-                .setAudioSource(MediaRecorder.AudioSource.MIC)
-                .setAudioFormat(format)
-                .setBufferSizeInBytes(bufferSize)
-                .build()
-        }.getOrNull()
-        if (recorder == null || recorder.state != AudioRecord.STATE_INITIALIZED) {
-            recorder?.release()
-            Log.i(TAG, "cabin 8ch MIC unavailable; falling back to mono")
-            return null
+    /**
+     * Feeds [engine] until stopped, read error, or [SILENT_FAILOVER_FRAMES] of peak=0.
+     * @return true if any non-zero PCM was seen (keep this source).
+     */
+    private fun runCapture(
+        engine: EnhanceSiriController,
+        recorder: AudioRecord,
+        frameBytes: Int,
+        label: String,
+    ): Boolean {
+        val buffer = ByteArray(frameBytes)
+        var frames = 0
+        var peak = 0
+        var heard = false
+        var silentStreak = 0
+        try {
+            recorder.startRecording()
+            while (capturing.get()) {
+                val read = recorder.read(buffer, 0, buffer.size)
+                if (read > 0) {
+                    engine.inputData(buffer, read)
+                    val framePeak = pcmPeak(buffer, read)
+                    peak = maxOf(peak, framePeak)
+                    if (framePeak > 0) {
+                        heard = true
+                        silentStreak = 0
+                    } else if (!heard) {
+                        silentStreak++
+                        if (silentStreak >= SILENT_FAILOVER_FRAMES) {
+                            Log.w(TAG, "capture peak=0 for ${silentStreak} frames via=$label")
+                            break
+                        }
+                    }
+                    frames++
+                    if (frames % 100 == 0) {
+                        Log.i(
+                            TAG,
+                            "capture peak=$peak frames=$frames via=$label " +
+                                "silenced=${clientSilenced(recorder)}",
+                        )
+                        peak = 0
+                    }
+                } else if (read < 0) {
+                    Log.w(TAG, "AudioRecord read error=$read via=$label")
+                    break
+                }
+            }
+        } finally {
+            runCatching { recorder.stop() }
+            runCatching { recorder.release() }
         }
-        return CaptureSetup(recorder, channelCount = CABIN_CHANNEL_COUNT, label = "MIC-8ch")
+        return heard
     }
 
     private fun clientSilenced(recorder: AudioRecord): Boolean? {
@@ -302,46 +286,6 @@ object DesayEnhancedSiri {
             return null
         }
         return next
-    }
-
-    /**
-     * Pick the loudest cabin channel per frame (wake is usually on one mic),
-     * write mono PCM16 into [out], return byte count.
-     */
-    private fun downmixToMono(
-        interleaved: ByteArray,
-        length: Int,
-        channels: Int,
-        out: ByteArray,
-    ): Int {
-        val frameSamples = length / (channels * 2)
-        var outIndex = 0
-        var inIndex = 0
-        repeat(frameSamples) {
-            var bestAbs = -1
-            var bestLo = 0
-            var bestHi = 0
-            var ch = 0
-            while (ch < channels && inIndex + 1 < length) {
-                val lo = interleaved[inIndex].toInt() and 0xff
-                val hi = interleaved[inIndex + 1].toInt()
-                val sample = ((hi shl 8) or lo).toShort().toInt()
-                val abs = if (sample < 0) -sample else sample
-                if (abs > bestAbs) {
-                    bestAbs = abs
-                    bestLo = interleaved[inIndex].toInt()
-                    bestHi = interleaved[inIndex + 1].toInt()
-                }
-                inIndex += 2
-                ch++
-            }
-            if (outIndex + 1 < out.size) {
-                out[outIndex] = bestLo.toByte()
-                out[outIndex + 1] = bestHi.toByte()
-                outIndex += 2
-            }
-        }
-        return outIndex
     }
 
     /** Max abs PCM16 sample in the frame — rough mic-level check. */
