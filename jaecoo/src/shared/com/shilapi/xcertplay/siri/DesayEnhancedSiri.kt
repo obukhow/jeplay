@@ -54,11 +54,11 @@ object DesayEnhancedSiri {
     private const val RESTART_AFTER_SIRI_MIC_MS = 400L
 
     /**
-     * If a capture path stays this quiet, try the next source.
-     * peak=1 is HAL noise floor on this HU, not real speech — treat as silent.
+     * If a capture path stays at exact peak=0 this long, try the next source.
+     * Do **not** treat the HAL noise floor (peak=1..) as silence — that aborted
+     * MIC within ~2 s and left wake dead (`all capture sources silent`).
      */
     private const val SILENT_FAILOVER_FRAMES = 100 // ~2 s at 20 ms
-    private const val HEARD_PEAK_MIN = 64
 
     private val handler = Handler(Looper.getMainLooper())
     private val lock = Any()
@@ -348,8 +348,8 @@ object DesayEnhancedSiri {
     }
 
     /**
-     * Feeds [engine] until stopped, read error, or [SILENT_FAILOVER_FRAMES] below [HEARD_PEAK_MIN].
-     * @return true if any real PCM was seen (keep this source).
+     * Feeds [engine] until stopped, read error, or [SILENT_FAILOVER_FRAMES] of peak=0.
+     * @return true if any non-zero PCM was seen (keep this source).
      */
     private fun runCapture(
         engine: EnhanceSiriController,
@@ -370,16 +370,13 @@ object DesayEnhancedSiri {
                     engine.inputData(buffer, read)
                     val framePeak = pcmPeak(buffer, read)
                     peak = maxOf(peak, framePeak)
-                    if (framePeak >= HEARD_PEAK_MIN) {
+                    if (framePeak > 0) {
                         heard = true
                         silentStreak = 0
                     } else if (!heard) {
                         silentStreak++
                         if (silentStreak >= SILENT_FAILOVER_FRAMES) {
-                            Log.w(
-                                TAG,
-                                "capture peak<$HEARD_PEAK_MIN for $silentStreak frames via=$label",
-                            )
+                            Log.w(TAG, "capture peak=0 for $silentStreak frames via=$label")
                             break
                         }
                     }

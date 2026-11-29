@@ -1,6 +1,6 @@
 # Continuous «Hey Siri» / «Привет, Siri»
 
-Status: **implemented (experimental)**; **v0.2.21.60** — hard-release wake mic
+Status: **implemented (experimental)**; **v0.2.21.61** — hard-release wake mic
 before Siri; speechrecognition on **OEM MIC**; resume wake when that uplink
 ends (no fixed 20 s); recreate MVW for the next «Hey Siri».
 
@@ -47,7 +47,7 @@ Without a model directory the toggle stays inert (`models=missing`).
 2. While CarPlay is attached and the setting is on: `AudioRecord`
    **MIC mono @ 16 kHz PCM16**, 20 ms frames →
    `EnhanceSiriController.inputData` (same source as cabin VR wake). If the
-   path stays silent (`peak<64` ~2 s), fails over to `VOICE_RECOGNITION`.
+   path stays at exact `peak=0` ~2 s, fails over to `VOICE_RECOGNITION`.
    (carstate’s always-on 8ch MIC opens for apps but feeds zeros — do not use.)
 3. Language: prefer locale (`ru` → `ru-RU`, `zh` → `zh-CN`, else `en-US`),
    but only if `FirstRes/Res*Siri` exists for that code. Jaecoo firmware checked
