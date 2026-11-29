@@ -1,6 +1,6 @@
 # Continuous «Hey Siri» / «Привет, Siri»
 
-Status: **implemented (experimental)**; **v0.2.21.56** — after wake: release
+Status: **implemented (experimental)**; **v0.2.21.57** — after wake: release
 mic, open Siri on **OEM MIC** (not `VOICE_RECOGNITION`, which stayed at
 `peakDbfs=-90`), recreate MVW controller so the next «Hey Siri» works.
 

@@ -19,9 +19,9 @@ android {
         minSdk = 25
         targetSdk = 37
         // versionCode = upstream DiPlay code * 100 + JePlay patch (e.g. 40 → 4020).
-        versionCode = 4056
+        versionCode = 4057
         // First three digits track DiPlay upstream; fourth is the JePlay-only patch.
-        versionName = "0.2.21.56"
+        versionName = "0.2.21.57"
     }
 
 
