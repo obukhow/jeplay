@@ -39,6 +39,13 @@ object DesayEnhancedSiri {
     private const val RESTART_AFTER_DETECT_MILLIS = 20_000L
 
     /**
+     * Wait after releasing our AudioRecord before opening Siri.
+     * Without this, CarPlay speechrecognition opens on a dead path
+     * (`peakDbfs=-90`); the wheel button works because our mic is already free.
+     */
+    private const val MIC_RELEASE_SETTLE_MS = 400L
+
+    /**
      * If a capture path stays silent this long, try the next source.
      * On this HU the carstate 8ch MIC array opens but feeds zeros to apps;
      * cabin wake (Alice / VR spotter) uses plain mono [MediaRecorder.AudioSource.MIC].
@@ -59,12 +66,13 @@ object DesayEnhancedSiri {
     private val detectionCallback = VoiceDetectionCallback { sampleIndex ->
         Log.i(TAG, "wake word sampleIndex=$sampleIndex")
         val callback = synchronized(lock) { onVoiceActivation }
-        val sent = runCatching { callback?.invoke(sampleIndex) == true }.getOrDefault(false)
-        Log.i(TAG, "voice activation sent=$sent sampleIndex=$sampleIndex")
-        // Free the mic so CarPlay speech-recognition uplink can open.
-        handler.post {
-            synchronized(lock) { stopEngineLocked(restartLater = true) }
-        }
+        // Free AudioRecord *before* opening Siri. Opening first left the
+        // speechrecognition uplink at peakDbfs=-90 while the wheel path worked.
+        releaseMicForSiri()
+        handler.postDelayed({
+            val sent = runCatching { callback?.invoke(sampleIndex) == true }.getOrDefault(false)
+            Log.i(TAG, "siri open after mic release sent=$sent sampleIndex=$sampleIndex")
+        }, MIC_RELEASE_SETTLE_MS)
     }
 
     fun available(context: Context): Boolean {
@@ -156,6 +164,7 @@ object DesayEnhancedSiri {
 
     private fun stopEngineLocked(restartLater: Boolean) {
         capturing.set(false)
+        val thread = recordThread
         recordThread = null
         val c = controller
         if (engineRunning && c != null) {
@@ -163,16 +172,51 @@ object DesayEnhancedSiri {
                 .onFailure { Log.w(TAG, "stopEnhancedSiri failed", it) }
         }
         engineRunning = false
-        if (restartLater && attached) {
-            handler.removeCallbacksAndMessages(null)
-            handler.postDelayed({
-                synchronized(lock) {
-                    if (attached && JaecooSettings.enhancedSiri(app ?: return@synchronized)) {
-                        startEngineLocked()
-                    }
-                }
-            }, RESTART_AFTER_DETECT_MILLIS)
+        // Join outside callers that already hold [lock] only when not on capture thread.
+        if (thread != null && thread !== Thread.currentThread()) {
+            // Best-effort; stop() path can afford a short wait.
+            runCatching { thread.join(500) }
         }
+        if (restartLater && attached) {
+            scheduleRestartLocked()
+        }
+    }
+
+    /**
+     * Stops capture + MVW and joins the record thread so AudioRecord is released
+     * before CarPlay opens speechrecognition. Safe from the MVW callback thread.
+     */
+    private fun releaseMicForSiri() {
+        val thread = synchronized(lock) {
+            capturing.set(false)
+            val t = recordThread
+            recordThread = null
+            val c = controller
+            if (engineRunning && c != null) {
+                runCatching { c.stopEnhancedSiri() }
+                    .onFailure { Log.w(TAG, "stopEnhancedSiri failed", it) }
+                engineRunning = false
+            }
+            if (attached) scheduleRestartLocked()
+            t
+        }
+        if (thread != null && thread !== Thread.currentThread()) {
+            val joined = runCatching { thread.join(1_500) }.isSuccess && !thread.isAlive
+            Log.i(TAG, "mic released for Siri uplink joined=$joined")
+        } else {
+            Log.i(TAG, "mic release requested (no capture thread)")
+        }
+    }
+
+    private fun scheduleRestartLocked() {
+        handler.removeCallbacksAndMessages(null)
+        handler.postDelayed({
+            synchronized(lock) {
+                if (attached && JaecooSettings.enhancedSiri(app ?: return@synchronized)) {
+                    startEngineLocked()
+                }
+            }
+        }, RESTART_AFTER_DETECT_MILLIS)
     }
 
     private fun startCaptureLocked(engine: EnhanceSiriController) {

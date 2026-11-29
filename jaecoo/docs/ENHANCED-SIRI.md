@@ -1,8 +1,8 @@
 # Continuous «Hey Siri» / «Привет, Siri»
 
-Status: **implemented (experimental)**; **v0.2.21.53** — mono MIC wake works;
-on hit also fires button Siri (`siriAction` 2→3) because unsolicited
-`siriAction=4` is ignored without phone AUXIN.
+Status: **implemented (experimental)**; **v0.2.21.54** — release wake mic,
+settle ~400 ms, then button Siri 2→3. (Opening Siri while still capturing
+left speechrecognition at `peakDbfs=-90`.)
 
 UI: Settings → **«Слушать „Привет, Siri“» / Hey Siri listen (experimental)**.
 Off by default. Needs `RECORD_AUDIO`. Description shows `natives=…; models=…`.
@@ -53,11 +53,11 @@ Without a model directory the toggle stays inert (`models=missing`).
    but only if `FirstRes/Res*Siri` exists for that code. Jaecoo firmware checked
    on-device has **only** `ResEnglishSiri` (keywords `hey siri` / `siri`), so a
    Russian UI locale falls back to **`en-US`**.
-4. On detect: send `siriAction=4` + `sampleIndex`, **and** button-style
-   `requestSiri()` (`siriAction` 2→3). Action 4 alone does nothing on this
-   stack without AUXIN; 2→3 is what opens Siri (same as the wheel VR key).
-5. Stop the engine for **20 s** after a hit so CarPlay speech uplink can open
-   the mic; then restart if still attached.
+4. On detect: **stop + join** the wake `AudioRecord`, wait ~400 ms for the
+   HAL, then button-style `requestSiri()` (`siriAction` 2→3). Do not open
+   Siri while still capturing — uplink stays silent (`peakDbfs=-90`).
+5. Keep the wake engine down for **20 s** after a hit, then restart if still
+   attached.
 6. Lifecycle: start from `CarPlayMediaKeys.attach`, stop on detach.
 7. Populate natives locally: `jaecoo/jni/enhanced-siri/copy-from-desay.sh`
    (binaries **not** committed — see that folder’s README).
