@@ -178,29 +178,34 @@ object DesayEnhancedSiri {
             return
         }
         val bufferSize = maxOf(minBuffer * 2, frameBytes * 4)
-        val recorder = runCatching {
-            AudioRecord(
-                MediaRecorder.AudioSource.VOICE_RECOGNITION,
-                SAMPLE_RATE,
-                CHANNEL_CONFIG,
-                ENCODING,
-                bufferSize,
-            )
-        }.getOrNull()
-        if (recorder == null || recorder.state != AudioRecord.STATE_INITIALIZED) {
+        // Cabin wake-word on this HU (Alice / carstate) uses MIC; VOICE_RECOGNITION
+        // often opens a different path that starts but never hears "Hey Siri".
+        val source = MediaRecorder.AudioSource.MIC
+        val recorder = createRecorder(source, bufferSize)
+            ?: createRecorder(MediaRecorder.AudioSource.VOICE_RECOGNITION, bufferSize)
+        if (recorder == null) {
             Log.w(TAG, "AudioRecord init failed")
-            recorder?.release()
             capturing.set(false)
             return
         }
+        Log.i(TAG, "AudioRecord source=${recorder.audioSource} rate=$SAMPLE_RATE mono")
         val thread = Thread({
             val buffer = ByteArray(frameBytes)
+            var frames = 0
+            var peak = 0
             try {
                 recorder.startRecording()
                 while (capturing.get()) {
                     val read = recorder.read(buffer, 0, buffer.size)
                     if (read > 0) {
                         engine.inputData(buffer, read)
+                        peak = maxOf(peak, pcmPeak(buffer, read))
+                        frames++
+                        // ~2 s at 20 ms frames — confirm the mic is not silent.
+                        if (frames % 100 == 0) {
+                            Log.i(TAG, "capture peak=$peak frames=$frames")
+                            peak = 0
+                        }
                     } else if (read < 0) {
                         Log.w(TAG, "AudioRecord read error=$read")
                         break
@@ -216,6 +221,30 @@ object DesayEnhancedSiri {
         }, "jeplay-enhanced-siri")
         recordThread = thread
         thread.start()
+    }
+
+    private fun createRecorder(source: Int, bufferSize: Int): AudioRecord? {
+        val next = runCatching {
+            AudioRecord(source, SAMPLE_RATE, CHANNEL_CONFIG, ENCODING, bufferSize)
+        }.getOrNull()
+        if (next == null || next.state != AudioRecord.STATE_INITIALIZED) {
+            next?.release()
+            return null
+        }
+        return next
+    }
+
+    /** Max abs PCM16 sample in the frame — rough mic-level check. */
+    private fun pcmPeak(buffer: ByteArray, length: Int): Int {
+        var peak = 0
+        var i = 0
+        while (i + 1 < length) {
+            val sample = ((buffer[i].toInt() and 0xff) or (buffer[i + 1].toInt() shl 8)).toShort().toInt()
+            val abs = if (sample < 0) -sample else sample
+            if (abs > peak) peak = abs
+            i += 2
+        }
+        return peak
     }
 
     /**
