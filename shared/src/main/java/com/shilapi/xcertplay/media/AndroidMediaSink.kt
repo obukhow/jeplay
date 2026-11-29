@@ -660,6 +660,10 @@ class AndroidMediaSink(
         try {
             val speakerphoneCall = config.audioType == "telephony" &&
                 appContext != null && BydBluetoothSuspend.isSuspendedByUs(appContext)
+            // JAECOO: HFP Telecom MODE_IN_CALL silences third-party capture — hold HFP off first.
+            if (config.audioType == "telephony") {
+                JaecooHfpCallGuard.ensureHeldForCall(appContext)
+            }
             // JAECOO: skip MODE_IN_COMMUNICATION — it pairs with silenced VOICE_COMMUNICATION capture.
             if (config.audioType == "telephony" && !speakerphoneCall &&
                 !JaecooTelephonyMic.skipCommunicationMode()

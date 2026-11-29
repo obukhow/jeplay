@@ -81,11 +81,20 @@ route or call speakerphone.
 
 1. **Downlink / headrest:** done by existing `USAGE_VOICE_COMMUNICATION` →
    `BUS03_PHONE`. No PHONE twin of the nav BUS02 recipe.
-2. **Uplink:** JePlay overlay uses OEM plain `MIC` + no communication mode
-   (`JaecooTelephonyMic`, 0.2.21.47) after `VOICE_COMMUNICATION` was silenced.
-3. **Still open after mic works:** music resume polish; optional DSP
-   `CHANNEL_PHONE`; Telecom self-managed call if silencing persists.
-4. Settings (`call_echo_cancellation`, etc.) do not change bus routing.
+2. **Uplink (source):** JePlay overlay uses OEM plain `MIC` + no communication
+   mode (`JaecooTelephonyMic`, 0.2.21.47). `VOICE_COMMUNICATION` was silenced;
+   plain `MIC` alone was **still** silent under HFP `MODE_IN_CALL`.
+3. **Uplink (HFP):** while CarPlay is up, hold the car's **HEADSET_CLIENT**
+   profile off (`JaecooHfpCallGuard`, 0.2.21.51) so Telecom never enters
+   `MODE_IN_CALL` for the mirrored cellular call. Ordinary apps cannot capture
+   during a voice call (Android concurrent-capture); OEM CarPlay is
+   `sharedUserId=system` and is exempt. Disconnect keeps A2DP sink; no full
+   Bluetooth radio restart. Needs ADB shell for `bluetooth_disabled_profiles`
+   when the reflection disconnect is not enough to stop reconnects.
+4. **Still open after mic works:** music resume polish; optional DSP
+   `CHANNEL_PHONE`. Self-managed Telecom (`phone_audio_route_experimental`)
+   does **not** bypass call-vs-ordinary-app silencing while HFP owns the mode.
+5. Settings (`call_echo_cancellation`, etc.) do not change bus routing.
 
 ## Source chats
 
@@ -157,19 +166,32 @@ phone/HFP call is active. HAL hears the cabin mic; the app client gets zeros.
 OEM CarPlay is `sharedUserId=system` and uses plain **`MIC`** without
 `MODE_IN_COMMUNICATION` — different privilege/path.
 
-**Fix shipped in JePlay 0.2.21.47:** `JaecooTelephonyMic` — telephony uses plain
-`MIC`, skips `MODE_IN_COMMUNICATION`, leaves platform AEC/NS off (OEM-like).
-Hooks in `MicrophoneUplink` / `AndroidMediaSink` (`// JAECOO`).
+**Fix 1 (JePlay 0.2.21.47):** `JaecooTelephonyMic` — telephony uses plain `MIC`,
+skips `MODE_IN_COMMUNICATION`, leaves platform AEC/NS off (OEM-like). Hooks in
+`MicrophoneUplink` / `AndroidMediaSink` (`// JAECOO`).
 
-**Re-test on car:** `Microphone: stats … source=MIC … peakDbfs=` must not stay
-`silent`; AudioService session `silenced:false`.
+**Re-test 0.2.21.47 (~17:37):** `source=MIC` as intended, but still
+`peakDbfs=silent`. Telecom still set `MODE_IN_CALL` from HFP client call
+`TC@2`. Plain MIC is not enough while a voice call is active — Android only
+lets accessibility / privileged capture during `MODE_IN_CALL` /
+`MODE_IN_COMMUNICATION`.
+
+**Fix 2 (JePlay 0.2.21.51):** `JaecooHfpCallGuard` — on CarPlay session start
+and again before telephony `AudioRecord`, disconnect HEADSET_CLIENT and set
+`bluetooth_disabled_profiles` bit `1<<16` (via ADB shell when needed). In-car
+probe: that bitmask + BT profile reload removes `HeadsetClientService` while
+`A2dpSink` stays connected. OEM CarPlay also disconnects HEADSET_CLIENT
+explicitly (system UID).
+
+**Re-test on car:** during a call, `dumpsys audio` must show **no**
+`MODE_IN_CALL` from telecom; JePlay mic `source=MIC` with `peakDbfs` not
+`silent` / `silenced:false`. Log lines `HFP: hold off for CarPlay calls`.
 
 Media came back after hangup (`audioType=media` ~17:28:12); full resume/focus
 reassert still worth a dedicated check.
 
 ### Still open
 
-- [ ] Confirm 0.2.21.47 uplink on a real call (not silenced).
-- [ ] If still silenced: try `phone_audio_route_experimental`.
+- [ ] Confirm 0.2.21.51 uplink on a real call (HFP held off, mic not silenced).
 - [ ] DSP `CHANNEL_PHONE` only if amp/ECNR still wrong after mic works.
 - [ ] Optional OEM CarPlay mid-call dump for mic parity.

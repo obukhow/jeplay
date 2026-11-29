@@ -17,6 +17,7 @@ object BydNavigationOutputs {
         // DiLink 3 creates its cluster map display only once the cluster has projected.
         if (BydOutputSettings.enabled(context)) BydClusterBridge.prepareProjectionDisplay(context.applicationContext)
         JaecooHudBridge.initialize(context.applicationContext) // JAECOO
+        com.shilapi.xcertplay.media.JaecooHfpCallGuard.attach(context.applicationContext) // JAECOO
     }
     fun setDiagnosticHold(hold: Boolean) { BydStandaloneHudOutput.syntheticHold = hold }
     @Volatile private var useStandalone = false
@@ -162,7 +163,10 @@ object BydNavigationOutputs {
     fun carPlayCallsChanged(enabled: Boolean) = BydCarPlayCall.settingChanged(enabled)
 
     /** A CarPlay session became active; ready the call card so calls show without the watcher's start delay. */
-    fun carPlaySessionStarted() = BydCarPlayCall.sessionStarted()
+    fun carPlaySessionStarted() {
+        BydCarPlayCall.sessionStarted()
+        com.shilapi.xcertplay.media.JaecooHfpCallGuard.onSessionStarted() // JAECOO: drop HFP before MODE_IN_CALL
+    }
 
     /** The iPhone's current call, for the steering wheel's call keys. */
     fun carPlayCall(): CarPlayCallCard? = BydCarPlayCall.current()
@@ -176,6 +180,7 @@ object BydNavigationOutputs {
     /** Best effort while alive; Android does not guarantee callbacks before force-stop. */
     fun endNow(preserveTurnOverlay: Boolean = false) {
         standalone.clear(); hud.clear(); cluster.clear(); fceCluster.clear(); jaecoo.clear(); BydClusterSong.end(); BydCarPlayCall.end() // JAECOO
+        com.shilapi.xcertplay.media.JaecooHfpCallGuard.onSessionEnded() // JAECOO
         // Only a wireless session replacement retains the card. Explicit controller close
         // and wired disconnect still clear it immediately.
         if (!preserveTurnOverlay) {
