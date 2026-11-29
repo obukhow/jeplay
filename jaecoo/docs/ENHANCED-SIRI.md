@@ -1,7 +1,8 @@
 # Continuous «Hey Siri» / «Привет, Siri»
 
-Status: **implemented (experimental)**, wake-language fallback in **v0.2.21.46**.
-Needs an in-car confirmation pass (logcat hit, iPhone accepting `siriAction=4`).
+Status: **implemented (experimental)**; **v0.2.21.47** ships the full native
+dep set (`iFlyNLI` / `websockets` / `w_ivpr`). Needs an in-car confirmation
+pass (logcat `listening language=en-US`, then a wake hit).
 
 UI: Settings → **«Слушать „Привет, Siri“» / Hey Siri listen (experimental)**.
 Off by default. Needs `RECORD_AUDIO`. Description shows `natives=…; models=…`.
@@ -24,7 +25,7 @@ wake-word was rejected for this HU.
 | Piece | Detail |
 |-------|--------|
 | JNI entry | `libenhancesiri_jni.so` → `Java_com_desaysv_enhancesiri_EnhanceSiriController_*` |
-| Deps | `issauth`, `issmvw`, `SpWord`, `w_ivw`, `w_ivw_proton`, `wake_word_evaluate` |
+| Deps | `websockets`, `issauth`, `SpWord`, `iFlyNLI`, `wake_word_evaluate`, `w_ivpr`, `w_ivw`, `issmvw` (then JNI). **v0.2.21.46** missed `iFlyNLI` / `websockets` / `w_ivpr` → `issmvw` failed to load on device. |
 | Mode | `KEYWORD = 1` |
 | Callback | `onVoiceDetectionMode(long sampleIndex)` |
 | Phone trigger | iPhone `PROPERTY_AUXIN_STATE` (mode + start/stop + language) |

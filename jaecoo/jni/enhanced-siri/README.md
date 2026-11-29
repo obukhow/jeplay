@@ -19,8 +19,11 @@ Or copy manually into `arm64-v8a/`:
 | `libissmvw.so` | iFlytek MVW wake-word |
 | `libwake_word_evaluate.so` | wake-word evaluate |
 | `libSpWord.so` | keyword models helper |
-| `libissauth.so` | iFlytek auth (if present) |
-| `libw_ivw.so` / `libw_ivw_proton.so` | optional IVW |
+| `libissauth.so` | iFlytek auth |
+| `libiFlyNLI.so` | required by `issmvw` / JNI |
+| `libwebsockets.so` | required by `issmvw` |
+| `libw_ivpr.so` | required by `issmvw` |
+| `libw_ivw.so` / `libw_ivw_proton.so` | IVW (proton optional at runtime) |
 
 Source in this workspace: `DesaySVCarPlay/resources/lib/arm64-v8a/`.
 

@@ -23,15 +23,24 @@ object DesayEnhancedSiriNative {
     /**
      * Load order matters: dependencies before [JNI_LIB]. Names match OEM
      * libNAME.so from Desay CarPlay (without the lib prefix or .so suffix).
+     *
+     * `issmvw` needs websockets, issauth, SpWord, iFlyNLI, wake_word_evaluate,
+     * w_ivpr before it; `enhancesiri_jni` also needs issmvw and w_ivw.
      */
     private val DEPENDENCY_LIBS = listOf(
+        "websockets",
         "issauth",
-        "issmvw",
         "SpWord",
+        "iFlyNLI",
+        "wake_word_evaluate",
+        "w_ivpr",
         "w_ivw",
         "w_ivw_proton",
-        "wake_word_evaluate",
+        "issmvw",
     )
+
+    /** Soft deps — missing is OK; everything else in [DEPENDENCY_LIBS] is required. */
+    private val OPTIONAL_LIBS = setOf("w_ivw_proton")
 
     /** Where OEM models live on Jaecoo / Desay firmware. */
     val MODEL_PATHS = listOf(
@@ -45,8 +54,10 @@ object DesayEnhancedSiriNative {
         "/product/lib64",
         "/system/lib64",
         "/vendor/lib64",
+        "/product/app/DesaySVCarPlay/lib/arm64",
         "/system/priv-app/DesaySVCarPlay/lib/arm64",
         "/system/app/DesaySVCarPlay/lib/arm64",
+        "/product/app/IflytekSpeechClient/lib/arm64",
         "/data_extra/carplay/lib",
     )
 
@@ -97,7 +108,7 @@ object DesayEnhancedSiriNative {
     }
 
     private fun loadOne(name: String, nativeDir: String?) {
-        // Prefer the APK copy when present.
+        // Prefer the APK copy when present (extractNativeLibs=true path).
         if (nativeDir != null) {
             val packaged = File(nativeDir, "lib$name.so")
             if (packaged.isFile) {
@@ -110,7 +121,8 @@ object DesayEnhancedSiriNative {
             System.loadLibrary(name)
             Log.i(TAG, "loadLibrary($name)")
             return
-        } catch (_: UnsatisfiedLinkError) {
+        } catch (e: UnsatisfiedLinkError) {
+            Log.w(TAG, "loadLibrary($name) failed: ${e.message}")
             // Fall through to absolute paths on the head unit.
         }
         for (dir in LIB_SEARCH_DIRS) {
@@ -121,10 +133,10 @@ object DesayEnhancedSiriNative {
                 return
             }
         }
-        // Soft deps (w_ivw*) may be absent on some builds; only the JNI entry is fatal.
-        if (name == JNI_LIB) {
-            throw UnsatisfiedLinkError("lib$name.so not found in APK or $LIB_SEARCH_DIRS")
+        if (name in OPTIONAL_LIBS) {
+            Log.i(TAG, "optional lib$name.so missing; continuing")
+            return
         }
-        Log.i(TAG, "optional lib$name.so missing; continuing")
+        throw UnsatisfiedLinkError("lib$name.so not found in APK or $LIB_SEARCH_DIRS")
     }
 }
