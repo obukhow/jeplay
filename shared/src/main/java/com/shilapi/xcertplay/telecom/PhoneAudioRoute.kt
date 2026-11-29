@@ -184,7 +184,10 @@ object PhoneAudioRoute {
     internal fun ownCarPlayCallActive(): Boolean = carPlayCallActive
 
     private fun enabledFor(context: Context, reason: PhoneAudioReason): Boolean = when (reason) {
-        PhoneAudioReason.CARPLAY_CALL -> BydOutputSettings.phoneAudioRoute(context)
+        // JAECOO: Desay needs the self-managed call so BUS03 phone amp opens after HFP is held off.
+        PhoneAudioReason.CARPLAY_CALL ->
+            BydOutputSettings.phoneAudioRoute(context) ||
+                com.shilapi.xcertplay.media.JaecooCallAudio.useCarPhoneAudio()
         PhoneAudioReason.VOIP_APP -> BydOutputSettings.phoneAudioRouteApps(context)
     }
 

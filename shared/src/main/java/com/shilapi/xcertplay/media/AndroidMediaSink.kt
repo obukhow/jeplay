@@ -630,6 +630,10 @@ class AndroidMediaSink(
     }
 
     override fun onAudioStarted(id: AudioStreamId, format: AudioFormat, firstSample: Int) {
+        // JAECOO: arm phone amp before the track plays (HFP is held off for mic).
+        if (format.audioType == TELEPHONY_AUDIO_TYPE) {
+            JaecooCallAudio.onTelephonyStarted(appContext)
+        }
         audioRenderer(id, format).start()
         if (format.audioType == "media") updateMediaAudio(id, true)
     }
@@ -639,11 +643,15 @@ class AndroidMediaSink(
     }
 
     override fun onAudioStopped(id: AudioStreamId) {
-        synchronized(this) {
+        val stoppedTelephony = synchronized(this) {
+            val wasTelephony = audioRenderers[id]?.format?.audioType == TELEPHONY_AUDIO_TYPE
             audioRenderers.remove(id)?.close()
             callEchoReferences.remove(id)
+            wasTelephony
         }
         updateMediaAudio(id, false)
+        // JAECOO
+        if (stoppedTelephony) JaecooCallAudio.onTelephonyStopped()
     }
 
     private fun updateMediaAudio(id: AudioStreamId, active: Boolean) {
@@ -660,9 +668,9 @@ class AndroidMediaSink(
         try {
             val speakerphoneCall = config.audioType == "telephony" &&
                 appContext != null && BydBluetoothSuspend.isSuspendedByUs(appContext)
-            // JAECOO: HFP Telecom MODE_IN_CALL silences third-party capture — hold HFP off first.
+            // JAECOO: HFP off (mic) + self-managed Telecom + DSP phone (downlink amp).
             if (config.audioType == "telephony") {
-                JaecooHfpCallGuard.ensureHeldForCall(appContext)
+                JaecooCallAudio.onTelephonyStarted(appContext)
             }
             // JAECOO: skip MODE_IN_COMMUNICATION — it pairs with silenced VOICE_COMMUNICATION capture.
             if (config.audioType == "telephony" && !speakerphoneCall &&

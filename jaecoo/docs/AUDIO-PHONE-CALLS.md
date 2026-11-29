@@ -91,10 +91,14 @@ route or call speakerphone.
    `sharedUserId=system` and is exempt. Disconnect keeps A2DP sink; no full
    Bluetooth radio restart. Needs ADB shell for `bluetooth_disabled_profiles`
    when the reflection disconnect is not enough to stop reconnects.
-4. **Still open after mic works:** music resume polish; optional DSP
-   `CHANNEL_PHONE`. Self-managed Telecom (`phone_audio_route_experimental`)
-   does **not** bypass call-vs-ordinary-app silencing while HFP owns the mode.
-5. Settings (`call_echo_cancellation`, etc.) do not change bus routing.
+4. **Downlink amp (0.2.21.54):** after HFP is held off, AudioTrack still routes
+   to `BUS03_PHONE` and writes PCM, but HAL logs
+   `unable to find path 'phone-bus-speaker'` and the headrest stays silent.
+   JePlay forces the self-managed Telecom phone route (`JaecooCallAudio` /
+   `PhoneAudioRoute`) so the car re-enters phone audio state **owned by JePlay**
+   (mic stays unsiled), and arms DSP `CHANNEL_PHONE=5` (`DesayDspPhoneChannel`).
+5. **Still open after both directions work:** music resume polish.
+6. Settings (`call_echo_cancellation`, etc.) do not change bus routing.
 
 ## Source chats
 
@@ -190,8 +194,14 @@ explicitly (system UID).
 Media came back after hangup (`audioType=media` ~17:28:12); full resume/focus
 reassert still worth a dedicated check.
 
+**Re-test 0.2.21.53 uplink OK / downlink silent (~18:00):** mic
+`peakDbfs=-12` `silenced:false`; CALL track `routedDeviceAddress=BUS03_PHONE`
+`playing=true` writing frames; HAL `phone-playback` →
+`unable to find path 'phone-bus-speaker'`; volume knob adjusted **music** DSP
+channel. Fix 3 in 0.2.21.54.
+
 ### Still open
 
-- [ ] Confirm 0.2.21.51 uplink on a real call (HFP held off, mic not silenced).
-- [ ] DSP `CHANNEL_PHONE` only if amp/ECNR still wrong after mic works.
+- [ ] Confirm 0.2.21.54 both directions (mic + headrest downlink).
 - [ ] Optional OEM CarPlay mid-call dump for mic parity.
+- [ ] Music resume polish after hangup.

@@ -84,6 +84,7 @@ turn arrows. JePlay publishes Desay **CarLan VDB** events:
 | 721701 | `VDNaviDigitalInfo` | Navi status (`3` guiding, `0` idle) |
 | 721708 | `VDDistNaviContent` | Distance to turn (m) |
 | 721698 | `VDNaviRoadInfo` | RoadIcon + SegRemainDis + road name |
+| 721700 | `VDNaviTotalInfo` | Route remaining m / time left / ETA |
 | 721697 | `VDNaviLaneInfo` | Lane glyphs (`0x5204`, selected via `0x5201` 0x10/0x12) |
 
 Client path: bind `com.desaysv.ivi.vds.carlan` /
@@ -106,7 +107,7 @@ kills HUD arrows while the settings HUD toggle still looks fine.
 
 | Service | Package / action | Correct publish | Why |
 |---------|------------------|-----------------|-----|
-| **CarLan (HUD)** | `com.desaysv.ivi.vds.carlan` | `DesayVdbClient()` — **real event id** (721701 / 721708 / 721698 / 721697), Parcelable bean in `"data"` | OEM `VDBinder.set` takes the real id → `onSet`. |
+| **CarLan (HUD)** | `com.desaysv.ivi.vds.carlan` | `DesayVdbClient()` — **real event id** (721701 / 721708 / 721698 / 721700 / 721697), Parcelable bean in `"data"` | OEM `VDBinder.set` takes the real id → `onSet`. |
 | **Media (widget)** | `com.desaysv.ivi.vds.media` | `DesayVdbClient.media()` — wrap as `id = MEDIA_MIN` (393216) + `InjectEventID = realId` | Plain `set(realId)` is rejected ("can not be setting"); inject **publishes** to subscribers. |
 
 **Regression (2026-10-30 / JePlay ~0.2.21.25–31):** while wiring Media, CarLan’s default
@@ -173,9 +174,9 @@ otherwise iOS never sends lane frames.
 14. Desay audio tags: nav = usage guidance + prefer `BUS02_NAV_GUIDANCE` + DSP nav/VR (do **not** inject stream 62 / `key_source_id=38` from JePlay — that sent guidance to cabin). Media = `USAGE_MEDIA` + stream **60**. Settings channel numbers are ignored. Fresh defaults: audio focus **on**, media-key focus **off**. MediaSession publishes title/artist/**artwork**. iPhone `duckAudio`/`unduckAudio` attenuates media. Details: [docs/AUDIO-MEDIA-NAV.md](docs/AUDIO-MEDIA-NAV.md). Phone/call recipe **not** done yet: [docs/AUDIO-PHONE-CALLS.md](docs/AUDIO-PHONE-CALLS.md)
 15. Enhanced Siri (experimental): **Hey Siri listen** / «Привет, Siri». OEM `libenhancesiri_jni` + onboard `/product/etc/Res/MVWRes/FirstRes` (see `jaecoo/jni/enhanced-siri/` and [docs/ENHANCED-SIRI.md](docs/ENHANCED-SIRI.md)). Off by default.
 16. Cluster well («колодец»): meter broadcast → resize or **shift** fit; CarLan 721705/721699/721702 «карта есть». [docs/CLUSTER-WELL.md](docs/CLUSTER-WELL.md)
-17. Telephony mic (OEM path): plain `MIC`, no `MODE_IN_COMMUNICATION` —
-    `JaecooTelephonyMic`, plus `JaecooHfpCallGuard` (drop HEADSET_CLIENT while
-    CarPlay is up so HFP cannot force `MODE_IN_CALL`). [docs/AUDIO-PHONE-CALLS.md](docs/AUDIO-PHONE-CALLS.md)
+17. Telephony: OEM `MIC` + `JaecooHfpCallGuard` (drop HFP for mic) +
+    `JaecooCallAudio` / DSP `CHANNEL_PHONE` (downlink amp after HFP off).
+    [docs/AUDIO-PHONE-CALLS.md](docs/AUDIO-PHONE-CALLS.md)
 
 ## In-car audio routing check (nav → headrest)
 
