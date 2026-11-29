@@ -1,6 +1,6 @@
 # Continuous «Hey Siri» / «Привет, Siri»
 
-Status: **implemented (experimental)**; **v0.2.21.51** captures **mono MIC**
+Status: **implemented (experimental)**; **v0.2.21.52** captures **mono MIC**
 (same as cabin VR wake on this HU), fails over if `capture peak=` stays 0.
 Needs an in-car confirmation pass.
 
