@@ -3,8 +3,8 @@
 Publish release APKs here using the name from `../version.txt`:
 
 ```text
-../version.txt          →  0.2.21.55
-JePlay-0.2.21.55.apk     →  this folder
+../version.txt          →  0.2.21.56
+JePlay-0.2.21.56.apk     →  this folder
 ```
 
 The install page fetches `version.txt`, then downloads `JePlay-<version>.apk` from this directory.

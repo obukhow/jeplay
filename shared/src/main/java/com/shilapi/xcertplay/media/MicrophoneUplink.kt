@@ -83,13 +83,15 @@ internal class MicrophoneUplink(
                 geelyHeadUnit = com.shilapi.xcertplay.network.GeelyHeadUnit.detected,
                 oemPlainMic = JaecooTelephonyMic.useOemMicPath(), // JAECOO
             )
-            // The Geely/Lynk head unit only opens the microphone for the voice-communication
-            // source; its voice-recognition source records silence, so Siri never hears.
+            // Geely/Lynk: only VOICE_COMMUNICATION hears. Jaecoo/Desay: after Enhanced Siri
+            // releases MIC, VOICE_RECOGNITION stays at peakDbfs=-90; OEM plain MIC works
+            // (same as telephony / wheel-free path after Puremic re-init on MIC).
             config.audioType == "speechrecognition" ->
-                if (com.shilapi.xcertplay.network.GeelyHeadUnit.detected) {
-                    MediaRecorder.AudioSource.VOICE_COMMUNICATION
-                } else {
-                    MediaRecorder.AudioSource.VOICE_RECOGNITION
+                when {
+                    JaecooTelephonyMic.useOemMicPath() -> MediaRecorder.AudioSource.MIC
+                    com.shilapi.xcertplay.network.GeelyHeadUnit.detected ->
+                        MediaRecorder.AudioSource.VOICE_COMMUNICATION
+                    else -> MediaRecorder.AudioSource.VOICE_RECOGNITION
                 }
             else -> MediaRecorder.AudioSource.MIC
         }
@@ -112,13 +114,26 @@ internal class MicrophoneUplink(
         }
         val bufferSize = maxOf(minBuffer * 2, config.frameBytes * 4)
         if (source == MediaRecorder.AudioSource.MIC) stats.useMicSource()
-        // Some head units throw on VOICE_RECOGNITION at build(); VOICE_COMMUNICATION works there.
+        // Fallbacks: VOICE_RECOGNITION → VOICE_COMMUNICATION (stock); OEM MIC →
+        // VOICE_RECOGNITION → VOICE_COMMUNICATION when the cabin MIC path won't open.
         val nextRecorder = createRecorder(source, channelMask, bufferSize)
-            ?: if (source == MediaRecorder.AudioSource.VOICE_RECOGNITION) {
-                stats.useVoiceCommunicationSource()
-                createRecorder(MediaRecorder.AudioSource.VOICE_COMMUNICATION, channelMask, bufferSize)
-            } else {
-                null
+            ?: when (source) {
+                MediaRecorder.AudioSource.VOICE_RECOGNITION -> {
+                    stats.useVoiceCommunicationSource()
+                    createRecorder(MediaRecorder.AudioSource.VOICE_COMMUNICATION, channelMask, bufferSize)
+                }
+                MediaRecorder.AudioSource.MIC if config.audioType == "speechrecognition" -> {
+                    createRecorder(MediaRecorder.AudioSource.VOICE_RECOGNITION, channelMask, bufferSize)
+                        ?: run {
+                            stats.useVoiceCommunicationSource()
+                            createRecorder(
+                                MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+                                channelMask,
+                                bufferSize,
+                            )
+                        }
+                }
+                else -> null
             }
         if (nextRecorder == null) {
             nextEncoder?.close()

@@ -62,6 +62,8 @@ object DesayEnhancedSiri {
     private var recordThread: Thread? = null
     private var engineRunning = false
     private var attached = false
+    /** After a wake, stop/start alone leaves MVW soft-exhausted (msg 40010); recreate. */
+    private var recreateController = false
 
     private val detectionCallback = VoiceDetectionCallback { sampleIndex ->
         Log.i(TAG, "wake word sampleIndex=$sampleIndex")
@@ -145,6 +147,11 @@ object DesayEnhancedSiri {
             Log.w(TAG, "MVW models missing at ${DesayEnhancedSiriNative.MODEL_PATHS}")
             return
         }
+        if (recreateController) {
+            Log.i(TAG, "recreating EnhanceSiriController after wake")
+            controller = null
+            recreateController = false
+        }
         val next = controller ?: EnhanceSiriController(detectionCallback).also {
             it.markNativesReady()
             it.init()
@@ -197,6 +204,8 @@ object DesayEnhancedSiri {
                     .onFailure { Log.w(TAG, "stopEnhancedSiri failed", it) }
                 engineRunning = false
             }
+            // Next start must new up the JNI controller — reuse after 40010 never wakes.
+            recreateController = true
             if (attached) scheduleRestartLocked()
             t
         }

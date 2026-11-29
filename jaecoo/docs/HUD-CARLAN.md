@@ -16,7 +16,8 @@ iAP2 0x5201 / 0x5202 / 0x5204
 | Event | Bean | Role |
 |------:|------|------|
 | 721698 | `VDNaviRoadInfo` | Maneuver, distance, street |
-| 721708 | `VDDistNaviContent` | Distance |
+| 721708 | `VDDistNaviContent` | Distance to next turn |
+| 721700 | `VDNaviTotalInfo` | Route remaining m / time left / ETA (`HH:mm`) from iAP2 `0x5201` 0x05–0x07 |
 | 721701 | `VDNaviDigitalInfo` | 0 idle / **3** guiding / **4** present |
 | 721697 | `VDNaviLaneInfo` | Lane strip |
 | 721699 / 721702 / 721705 | display cluster/area | «карта есть» — [CLUSTER-WELL.md](CLUSTER-WELL.md) |

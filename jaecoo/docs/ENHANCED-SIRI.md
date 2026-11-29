@@ -1,8 +1,8 @@
 # Continuous «Hey Siri» / «Привет, Siri»
 
-Status: **implemented (experimental)**; **v0.2.21.54** — release wake mic,
-settle ~400 ms, then button Siri 2→3. (Opening Siri while still capturing
-left speechrecognition at `peakDbfs=-90`.)
+Status: **implemented (experimental)**; **v0.2.21.56** — after wake: release
+mic, open Siri on **OEM MIC** (not `VOICE_RECOGNITION`, which stayed at
+`peakDbfs=-90`), recreate MVW controller so the next «Hey Siri» works.
 
 UI: Settings → **«Слушать „Привет, Siri“» / Hey Siri listen (experimental)**.
 Off by default. Needs `RECORD_AUDIO`. Description shows `natives=…; models=…`.
@@ -53,11 +53,11 @@ Without a model directory the toggle stays inert (`models=missing`).
    but only if `FirstRes/Res*Siri` exists for that code. Jaecoo firmware checked
    on-device has **only** `ResEnglishSiri` (keywords `hey siri` / `siri`), so a
    Russian UI locale falls back to **`en-US`**.
-4. On detect: **stop + join** the wake `AudioRecord`, wait ~400 ms for the
-   HAL, then button-style `requestSiri()` (`siriAction` 2→3). Do not open
-   Siri while still capturing — uplink stays silent (`peakDbfs=-90`).
-5. Keep the wake engine down for **20 s** after a hit, then restart if still
-   attached.
+4. On detect: **stop + join** the wake `AudioRecord`, wait ~400 ms, then
+   button-style `requestSiri()` (2→3). Speechrecognition uplink on Jaecoo
+   uses **MIC** (same as calls); `VOICE_RECOGNITION` after wake stays silent.
+5. Recreate the EnhanceSiri JNI controller on restart (stop alone leaves MVW
+   soft-exhausted, msg 40010 — only one wake). Keep engine down **20 s**.
 6. Lifecycle: start from `CarPlayMediaKeys.attach`, stop on detach.
 7. Populate natives locally: `jaecoo/jni/enhanced-siri/copy-from-desay.sh`
    (binaries **not** committed — see that folder’s README).

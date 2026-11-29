@@ -12,7 +12,11 @@ package com.shilapi.xcertplay.media
  * Always on for the JePlay overlay; see [jaecoo/docs/AUDIO-PHONE-CALLS.md].
  */
 object JaecooTelephonyMic {
-    /** Prefer OEM plain MIC for CarPlay telephony uplink. */
+    /**
+     * Prefer OEM plain MIC for CarPlay telephony **and** speechrecognition uplink.
+     * After Enhanced Siri stops its MIC capture, `VOICE_RECOGNITION` opens but stays
+     * silent (`peakDbfs=-90`); MIC hears again (same Puremic path as calls).
+     */
     fun useOemMicPath(): Boolean = true
 
     /** Do not enter MODE_IN_COMMUNICATION; telecom/HFP already owns call audio. */

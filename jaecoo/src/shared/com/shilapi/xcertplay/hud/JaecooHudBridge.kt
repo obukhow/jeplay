@@ -9,7 +9,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * CarPlay [CPManeuver] / iAP2 route guidance → Jaecoo J8 HUD/cluster via Desay CarLan VDB
- * (events 721701 / 721698 / 721708 / 721697) — not FCE.
+ * (events 721701 / 721698 / 721708 / 721700 / 721697) — not FCE.
  */
 internal object JaecooHudBridge {
     private const val TAG = "DiPlay-Jaecoo"
@@ -98,7 +98,20 @@ internal object JaecooHudBridge {
                 val laneCount = strip?.lanes?.size ?: 0
                 // BydLaneGuidanceState.current() returns empty list when iOS hides the strip.
                 val laneShowing = strip != null && strip.lanes.isNotEmpty()
-                output.update(app, icon, apple.distanceMeters, apple.road)
+                val routeMeters = apple.remainingMeters
+                    ?.coerceIn(0, Int.MAX_VALUE.toLong())?.toInt()
+                output.update(
+                    app,
+                    DesayHudOutput.Guidance(
+                        icon = icon,
+                        distanceMeters = apple.distanceMeters,
+                        roadName = apple.road,
+                        nextRoadName = apple.road,
+                        routeRemainingMeters = routeMeters,
+                        routeRemainingSeconds = apple.remainingSeconds,
+                        arrivalEpochSeconds = apple.arrivalEpochSeconds,
+                    ),
+                )
                 output.updateLanes(strip)
                 val laneIcons = strip?.lanes?.joinToString(",") { lane ->
                     val dirs = lane.anglesDegrees.map(DesayLaneIcons::direction)
@@ -118,7 +131,8 @@ internal object JaecooHudBridge {
                         TAG,
                         "HUD guidance sent type=${apple.type} icon=$icon " +
                             "distance=${apple.distanceMeters}m road='${apple.road}' " +
-                            "lanes=$laneCount",
+                            "remain=${routeMeters ?: "-"}m " +
+                            "etaSec=${apple.remainingSeconds ?: "-"} lanes=$laneCount",
                     )
                 }
                 if (!loggedRoad && apple.road.isNotEmpty()) {

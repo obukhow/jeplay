@@ -6,8 +6,10 @@ import com.desaysv.ivi.vdb.event.id.carlan.bean.VDDistNaviContent
 import com.desaysv.ivi.vdb.event.id.carlan.bean.VDNaviDigitalInfo
 import com.desaysv.ivi.vdb.event.id.carlan.bean.VDNaviLaneInfo
 import com.desaysv.ivi.vdb.event.id.carlan.bean.VDNaviRoadInfo
+import com.desaysv.ivi.vdb.event.id.carlan.bean.VDNaviTotalInfo
 import com.shilapi.xcertplay.iap2.wire.Iap2Frame
 import java.io.ByteArrayOutputStream
+import java.util.TimeZone
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -79,6 +81,34 @@ class JaecooHudBridgeTest {
         // BYD Gaode RIGHT is 2 (= Desay LEFT); Desay RIGHT must be 3.
         assertEquals(DesayManeuverCodes.RIGHT, road.roadIcon)
         assertEquals(3, road.roadIcon)
+    }
+
+    @Test
+    fun `carplay route remaining and ETA reach Desay TotalInfo`() {
+        val previous = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+        try {
+            maneuver(index = 1, type = 1)
+            route(
+                state = 1,
+                distance = 120,
+                current = 1,
+                arrivalEpoch = 1_700_000_000L, // 2023-11-14 22:13:20 UTC → 22:13
+                remainingSeconds = 3_600L,
+                remainingMeters = 12_500L,
+            )
+
+            assertTrue(events.any { it.id == VDNaviTotalInfo.EVENT_ID })
+            @Suppress("DEPRECATION")
+            val total = events.last { it.id == VDNaviTotalInfo.EVENT_ID }
+                .payload!!.getParcelable<VDNaviTotalInfo>(VDNaviTotalInfo.PAYLOAD_KEY)!!
+            assertEquals(12_500, total.remDistance)
+            assertEquals(0, total.remDistanceUint)
+            assertEquals(3_600, total.timeLeft)
+            assertEquals("22:13", total.arrivalTime)
+        } finally {
+            TimeZone.setDefault(previous)
+        }
     }
 
     @Test
@@ -205,6 +235,9 @@ class JaecooHudBridgeTest {
         current: Int? = null,
         laneEvent: Int? = null,
         laneShowing: Boolean? = null,
+        arrivalEpoch: Long? = null,
+        remainingSeconds: Long? = null,
+        remainingMeters: Long? = null,
     ) = JaecooHudBridge.onFrame(
         Iap2Frame(
             BydHudRouteState.ROUTE_GUIDANCE_UPDATE,
@@ -218,12 +251,35 @@ class JaecooHudBridgeTest {
                     distance and 0xff,
                 ),
                 *listOfNotNull(
+                    arrivalEpoch?.let { tlvU64(0x05, it) },
+                    remainingSeconds?.let { tlvU64(0x06, it) },
+                    remainingMeters?.let { tlvU32(0x07, it) },
                     current?.let { tlv(0x0d, 0, it) },
                     laneEvent?.let { tlv(0x10, 0, it) },
                     laneShowing?.let { tlv(0x12, if (it) 1 else 0) },
                 ).toTypedArray(),
             ),
         ),
+    )
+
+    private fun tlvU32(type: Int, value: Long): ByteArray = tlv(
+        type,
+        ((value ushr 24) and 0xff).toInt(),
+        ((value ushr 16) and 0xff).toInt(),
+        ((value ushr 8) and 0xff).toInt(),
+        (value and 0xff).toInt(),
+    )
+
+    private fun tlvU64(type: Int, value: Long): ByteArray = tlv(
+        type,
+        ((value ushr 56) and 0xff).toInt(),
+        ((value ushr 48) and 0xff).toInt(),
+        ((value ushr 40) and 0xff).toInt(),
+        ((value ushr 32) and 0xff).toInt(),
+        ((value ushr 24) and 0xff).toInt(),
+        ((value ushr 16) and 0xff).toInt(),
+        ((value ushr 8) and 0xff).toInt(),
+        (value and 0xff).toInt(),
     )
 
     private fun tlv(type: Int, vararg value: Int): ByteArray = ByteArrayOutputStream().apply {
