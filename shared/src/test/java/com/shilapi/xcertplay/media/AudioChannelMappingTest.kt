@@ -18,7 +18,8 @@ class AudioChannelMappingTest {
             mode = AudioChannelMappingMode.MOBILE_COMPATIBLE,
             audioType = "speechRecognition",
             payloadType = 100,
-            channel = AudioChannel.ASSISTANT,
+            // Jaecoo overlay: media avoids cabin VR exclusive hold on ASSISTANT/BUS11.
+            channel = AudioChannel.MEDIA,
             contentType = AudioContentType.SPEECH,
         )
         assertMapped(
@@ -60,7 +61,7 @@ class AudioChannelMappingTest {
             mode = AudioChannelMappingMode.AUTOMOTIVE_BUS,
             audioType = "speechRecognition",
             payloadType = 100,
-            channel = AudioChannel.ASSISTANT,
+            channel = AudioChannel.MEDIA,
             contentType = AudioContentType.SPEECH,
         )
         // compatibility is guidance on Jaecoo (headrest via BUS02), not cabin media.

@@ -7,5 +7,6 @@ class JaecooTelephonyMicTest {
     @Test fun oemCallPathIsOnForJePlay() {
         assertTrue(JaecooTelephonyMic.useOemMicPath())
         assertTrue(JaecooTelephonyMic.skipCommunicationMode())
+        assertTrue(JaecooTelephonyMic.routeSiriDownlinkViaMedia())
     }
 }

@@ -1,8 +1,8 @@
 # Continuous «Hey Siri» / «Привет, Siri»
 
-Status: **implemented (experimental)**; **v0.2.21.61** — hard-release wake mic
-before Siri; speechrecognition on **OEM MIC**; resume wake when that uplink
-ends (no fixed 20 s); recreate MVW for the next «Hey Siri».
+Status: **implemented (experimental)**; **v0.2.21.62** — hard-release wake mic
+before Siri; uplink on **OEM MIC**; Siri TTS on **media** (not assistant/TTS
+bus — cabin VR exclusive focus muted it); resume wake when uplink ends.
 
 UI: Settings → **«Слушать „Привет, Siri“» / Hey Siri listen (experimental)**.
 Off by default. Needs `RECORD_AUDIO`. Description shows `natives=…; models=…`.

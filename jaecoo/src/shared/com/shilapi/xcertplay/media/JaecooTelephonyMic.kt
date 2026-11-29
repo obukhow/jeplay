@@ -21,4 +21,12 @@ object JaecooTelephonyMic {
 
     /** Do not enter MODE_IN_COMMUNICATION; telecom/HFP already owns call audio. */
     fun skipCommunicationMode(): Boolean = true
+
+    /**
+     * Play CarPlay `speechrecognition` (Siri TTS) on media, not [android.media.AudioAttributes.USAGE_ASSISTANT].
+     * Assistant usage lands on `BUS11_TTS_VR`, which the cabin voice assistant already owns with
+     * transient-exclusive focus — JePlay's Siri track starts but stays inaudible. Media + OEM
+     * stream 60 uses `BUS00_MEDIA` (same path as CarPlay music).
+     */
+    fun routeSiriDownlinkViaMedia(): Boolean = true
 }

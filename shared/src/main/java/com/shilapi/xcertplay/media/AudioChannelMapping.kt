@@ -70,8 +70,7 @@ internal object AudioChannelMapper {
         navigationStreamType: Int,
     ): AudioChannelSelection = when (audioType) {
         "telephony" -> AudioChannelSelection(AudioChannel.PHONE, AudioContentType.SPEECH)
-        "speechrecognition" ->
-            AudioChannelSelection(AudioChannel.ASSISTANT, AudioContentType.SPEECH)
+        "speechrecognition" -> speechRecognitionSelection()
         "media" -> AudioChannelSelection(AudioChannel.MEDIA, AudioContentType.MUSIC)
         "default", "alert", "compatibility" ->
             AudioChannelSelection(AudioChannel.NAVIGATION, AudioContentType.SPEECH, navigationStreamType)
@@ -84,8 +83,7 @@ internal object AudioChannelMapper {
         navigationStreamType: Int,
     ): AudioChannelSelection = when (audioType) {
         "telephony" -> AudioChannelSelection(AudioChannel.PHONE, AudioContentType.SPEECH)
-        "speechrecognition" ->
-            AudioChannelSelection(AudioChannel.ASSISTANT, AudioContentType.SPEECH)
+        "speechrecognition" -> speechRecognitionSelection()
         "media" -> AudioChannelSelection(AudioChannel.MEDIA, AudioContentType.MUSIC)
         // Jaecoo/Desay: CarPlay turn guidance is often "compatibility". Keeping it on MEDIA
         // played prompts on BUS00 (cabin). Route like alert/default so prefer BUS02 + nav
@@ -100,5 +98,13 @@ internal object AudioChannelMapper {
             AudioChannelSelection(AudioChannel.MEDIA, AudioContentType.MUSIC)
         } else {
             AudioChannelSelection(AudioChannel.NAVIGATION, AudioContentType.SPEECH, navigationStreamType)
+        }
+
+    /** Stock: ASSISTANT. Jaecoo: media — cabin VR already owns the assistant/TTS bus. */
+    private fun speechRecognitionSelection(): AudioChannelSelection =
+        if (JaecooTelephonyMic.routeSiriDownlinkViaMedia()) {
+            AudioChannelSelection(AudioChannel.MEDIA, AudioContentType.SPEECH)
+        } else {
+            AudioChannelSelection(AudioChannel.ASSISTANT, AudioContentType.SPEECH)
         }
 }
