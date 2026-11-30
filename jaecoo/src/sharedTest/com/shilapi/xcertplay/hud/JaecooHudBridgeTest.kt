@@ -142,10 +142,19 @@ class JaecooHudBridgeTest {
         assertEquals(19, DesayManeuverCodes.icon(4, 1)) // uturn right (LHD)
         assertEquals(11, DesayManeuverCodes.icon(6, 0)) // enter roundabout
         assertEquals(12, DesayManeuverCodes.icon(7, 0)) // leave roundabout (no exit #)
-        assertEquals(29, DesayManeuverCodes.icon(28, 0)) // RHD exit 1 → turn/29.png
-        assertEquals(30, DesayManeuverCodes.icon(29, 0)) // RHD exit 2
+        // 4-way directional (exit ≤4): RHD 22/23/21/24, LHD 25/27/26/28
+        assertEquals(22, DesayManeuverCodes.icon(28, 0)) // RHD exit 1 right
+        assertEquals(23, DesayManeuverCodes.icon(29, 0)) // RHD exit 2 straight
+        assertEquals(21, DesayManeuverCodes.icon(30, 0)) // RHD exit 3 left
+        assertEquals(24, DesayManeuverCodes.icon(31, 0)) // RHD exit 4 U-turn
+        assertEquals(25, DesayManeuverCodes.icon(28, 1)) // LHD exit 1
+        assertEquals(27, DesayManeuverCodes.icon(29, 1)) // LHD exit 2
+        assertEquals(26, DesayManeuverCodes.icon(30, 1)) // LHD exit 3
+        assertEquals(28, DesayManeuverCodes.icon(31, 1)) // LHD exit 4
+        // Multi-exit numbered rings for exit ≥5
+        assertEquals(33, DesayManeuverCodes.icon(32, 0)) // RHD exit 5 → turn/33.png
         assertEquals(38, DesayManeuverCodes.icon(37, 0)) // RHD exit 10
-        assertEquals(39, DesayManeuverCodes.icon(28, 1)) // LHD exit 1 → turn/39.png
+        assertEquals(43, DesayManeuverCodes.icon(32, 1)) // LHD exit 5
         assertEquals(48, DesayManeuverCodes.icon(37, 1)) // LHD exit 10
         assertEquals(12, DesayManeuverCodes.icon(38, 0)) // exit 11+ → generic leave
         assertEquals(15, DesayManeuverCodes.icon(10, 0)) // finish / destination

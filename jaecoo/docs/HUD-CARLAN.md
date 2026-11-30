@@ -38,28 +38,25 @@ BYD Gaode (that swapped L/R on Jaecoo).
 Full CarLan ↔ QNX PPS object map (navi + ADAS/settings/OTA/phone + responses):
 [HUD-CARLAN-PPS.md](HUD-CARLAN-PPS.md).
 
-## Roundabout icons (CarPlay has exits; JePlay collapses them)
+## Roundabout icons
 
-HUD assets `qz_arhud/resource/images/turn/<n>.png` include a full AutoNavi-style
-set. Confirmed glyphs:
+HUD assets `qz_arhud/resource/images/turn/<n>.png`:
 
 | `RoadIcon` | Glyph |
 |-----------:|-------|
 | 9 | plain straight arrow (no ring) |
-| 11 | enter / leave-right on ring |
-| 12 | **straight through** the ring (generic leave) |
-| 28 | U-turn / full loop on ring |
-| 29–38 | numbered ring exits **1–10** |
+| 11 | enter ring |
+| 12 | generic leave (no exit # / exit >10) |
+| **22 / 23 / 21 / 24** | 4-way RHD: exit1 right / exit2 straight / exit3 left / exit4 U-turn |
+| **25 / 27 / 26 / 28** | 4-way LHD mirror set |
+| **29–38** / **39–48** | numbered rings for exit **5–10** (RHD / LHD) |
 
-Apple iAP2 **does** send numbered exits: `RouteGuidanceManeuverType` **28–46**
-= exit 1…19 (`exit = type - 27`). BYD / FCE paths already map those
-(`BydManeuverCodes`, `FceManeuverCodes`).
+Apple iAP2 sends exit index via `RouteGuidanceManeuverType` **28–46**
+(`exit = type - 27`), **not** total exit count. `DesayManeuverCodes`:
 
-`DesayManeuverCodes` maps Apple 28–37 → `RoadIcon` **29–38** (RHD exits 1–10)
-and 28–37 with `drivingSide=1` → **39–48** (LHD). Apple type `7` (leave without
-a number) and exits **> 10** stay on generic **12**. Glyph IDs match
-`qz_arhud/resource/images/turn/<n>.png` (inferred from assets, not a published
-Desay table) — confirm on a live CarPlay roundabout after update.
+- exit **1–4** → directional 4-way glyphs (even if the real ring has more arms)
+- exit **5–10** → numbered `29+` / `39+`
+- type `7` or exit **>10** → generic **12**
 
 If the HUD shows a **plain** straight arrow (icon 9) with no ring, that is a
 different Apple type (`3` / continue-style) mapped to `STRAIGHT`, not a

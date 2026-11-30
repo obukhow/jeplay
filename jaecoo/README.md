@@ -14,7 +14,7 @@ updating when we learn more): **[docs/](docs/)**.
 |------|--------|
 | App name / APK | `JePlay` → artifact `JePlay-<versionName>.apk` |
 | `applicationId` | `ru.jeplay.app` (not upstream `com.shihab.diplay`) |
-| `versionName` | `0.2.21.65` — first three digits track DiPlay upstream; **fourth** is the JePlay-only patch |
+| `versionName` | `0.2.21.66` — first three digits track DiPlay upstream; **fourth** is the JePlay-only patch |
 | `versionCode` | `upstreamCode * 100 + jeplayPatch` (e.g. DiPlay `40` → `4013`) |
 
 When merging a new DiPlay release (e.g. `0.2.22` / code `41`), bump the first three
@@ -34,8 +34,8 @@ Full release steps (bump → assemble → FTP → git tag/push): [deploy.md](dep
 Server layout example:
 
 ```text
-jeplay.ru/version.txt          →  0.2.21.65
-jeplay.ru/download/JePlay-0.2.21.65.apk
+jeplay.ru/version.txt          →  0.2.21.66
+jeplay.ru/download/JePlay-0.2.21.66.apk
 jeplay.ru/download/SHA256SUMS.txt   (optional)
 ```
 
@@ -134,8 +134,8 @@ so HUD showed a single rightmost lane (often with one angle). Fixed in **0.2.21.
 Code: `jaecoo/src/shared/.../hud/DesayVdbClient.kt`, `DesayHudOutput.kt`,
 `media/DesayMediaOutput.kt`. Research notes: [docs/HUD-CARLAN.md](docs/HUD-CARLAN.md),
 CarLan↔PPS: [docs/HUD-CARLAN-PPS.md](docs/HUD-CARLAN-PPS.md).
-Roundabout: CarPlay types 28–37 → `RoadIcon` 29–38 (RHD) / 39–48 (LHD); type 7
-and exits >10 stay on generic 12.
+Roundabout: exits 1–4 → directional `22/23/21/24` (RHD); exits 5–10 → numbered
+`29–38`; type 7 / exit >10 → generic 12.
 
 ## What this overlay does
 
