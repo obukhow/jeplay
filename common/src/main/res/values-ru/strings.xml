@@ -698,7 +698,8 @@
     <string name="side_panel_show">Боковая панель</string>
     <string name="side_panel_full_screen">⤢ На весь экран</string>
     <string name="settings_jaecoo_climate_panel">Панель климата рядом с CarPlay (экспериментально)</string>
-    <string name="settings_jaecoo_climate_panel_description">Климат и подогрев сидений/руля в правой трети экрана, CarPlay занимает две трети. Сначала пробует встроить OEM Activity; если не выйдет — команды Desay carinfo HVAC. Включает боковую панель и долю ⅓. По умолчанию выключено. Применяется со следующего подключения.</string>
+    <string name="settings_jaecoo_climate_panel_description">Климат и подогрев сидений в правой трети, CarPlay — две трети. Включает боковую панель, переподключает CarPlay и держит полосу открытой всю сессию. Управление через Desay HVAC; «Полная OEM-шторка» — штатная панель авто. По умолчанию выключено.</string>
+    <string name="climate_panel_needs_reconnect">Панель климата включена, но эта сессия CarPlay началась без неё. Переподключите CarPlay один раз.</string>
     <string name="climate_panel_status_oem">OEM климат: %1$s</string>
     <string name="climate_panel_status_fallback_no_oem">OEM климат — системный overlay (без Activity) — управление JePlay</string>
     <string name="climate_panel_status_fallback_embed">OEM embed не удался (%1$s) — управление JePlay</string>

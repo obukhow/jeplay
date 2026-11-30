@@ -2309,10 +2309,15 @@ class CarPlayHostActivity : ComponentActivity() {
                 panel.alpha = 1f
                 val carPlay = sidePanelCarPlayShare(screen, drag[1] + raw - drag[0])
                 if (event.actionMasked == MotionEvent.ACTION_UP && carPlay > SIDE_PANEL_CLOSE_SHARE) {
-                    appendLog("Side panel closed by dragging its edge")
                     endSidePanelBlur()
-                    showSidePanel(false)
-                    if (sidePanelShown) videoView?.let { updateVideoLayout(it.width, it.height) }
+                    if (JaecooClimatePanelUi.activeInSidePanel(this)) {
+                        appendLog("Climate panel: drag-close ignored")
+                        showSidePanel(true)
+                    } else {
+                        appendLog("Side panel closed by dragging its edge")
+                        showSidePanel(false)
+                        if (sidePanelShown) videoView?.let { updateVideoLayout(it.width, it.height) }
+                    }
                     return true
                 }
                 val sixths = CarPlayViewAreas.nearestSidePanelSixths(carPlay.toDouble())
@@ -2436,6 +2441,11 @@ class CarPlayHostActivity : ComponentActivity() {
     }
 
     private fun placeSidePanelTab(viewWidth: Int, viewHeight: Int) {
+        // Climate mode keeps the strip open; hide the pull-tab so it does not fight CarPlay edges.
+        if (JaecooClimatePanelUi.activeInSidePanel(this) && sidePanelShown) {
+            sidePanelTab?.visibility = View.GONE
+            return
+        }
         val tab = sidePanelTab ?: return
         val from = sidePanelOpenEdge()
         val screen = sidePanelScreenRect(viewWidth, viewHeight)
@@ -2704,6 +2714,10 @@ class CarPlayHostActivity : ComponentActivity() {
     }
 
     private fun showSidePanel(show: Boolean) {
+        if (!show && JaecooClimatePanelUi.activeInSidePanel(this)) {
+            appendLog("Climate panel: close ignored (always shown while climate setting is on)")
+            return
+        }
         val areas = sessionDisplay?.viewAreas ?: return
         val view = videoView ?: return
         val split = isMultiWindowActive()
@@ -2720,6 +2734,20 @@ class CarPlayHostActivity : ComponentActivity() {
         if (show) sidePanelTick.run()
         if (show) showSidePanelGripHint()
         updateVideoLayout(view.width, view.height)
+    }
+
+    /** Climate-beside-CarPlay: open the passenger strip as soon as view areas allow it. */
+    private fun maybeAutoShowClimateSidePanel() {
+        if (isDestroyed || shuttingDown.get() || menuOpen) return
+        if (!JaecooClimatePanelUi.activeInSidePanel(this)) return
+        if (sessionDisplay?.viewAreas?.sidePanel() == null) {
+            appendLog("Climate panel: on, but this session has no side-panel view areas (reconnect needed)")
+            return
+        }
+        if (controller == null || videoView == null || videoView!!.width <= 0) return
+        if (sidePanelShown) return
+        appendLog("Climate panel: opening side panel automatically")
+        showSidePanel(true)
     }
 
     private fun resetSidePanel() {
@@ -2933,8 +2961,11 @@ class CarPlayHostActivity : ComponentActivity() {
         }
         fun pageFor(key: String) = pages.getValue(key)
         var content = pageFor("connection")
-        if (sessionDisplay?.viewAreas?.sidePanel() != null) {
-            pageFor("advanced").addView(DiPlayButton(this).apply {
+        val sidePanelAvailable = sessionDisplay?.viewAreas?.sidePanel() != null
+        val climateAlwaysOn = JaecooClimatePanelUi.activeInSidePanel(this)
+        if (sidePanelAvailable && !climateAlwaysOn) {
+            // Generic side panel: toggle from the first page (was buried under Advanced).
+            content.addView(DiPlayButton(this).apply {
                 text = getString(if (sidePanelShown) R.string.side_panel_full_screen else R.string.side_panel_show)
                 textSize = 17f
                 minHeight = dp(52)
@@ -2943,7 +2974,17 @@ class CarPlayHostActivity : ComponentActivity() {
                     cancelSettingsEdits()
                     showSidePanel(!sidePanelShown)
                 }
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(10)
+            })
+        } else if (climateAlwaysOn && !sidePanelAvailable) {
+            content.addView(TextView(this).apply {
+                text = getString(R.string.climate_panel_needs_reconnect)
+                setTextColor(MENU_SECONDARY)
+                textSize = 15f
+                gravity = Gravity.CENTER
+                setPadding(0, 0, 0, dp(10))
+            }, LinearLayout.LayoutParams(-1, -2))
         }
         content.addView(
             buildMfiTargetSection(),
@@ -5379,6 +5420,8 @@ class CarPlayHostActivity : ComponentActivity() {
                     }
                     if (menuOpen) return@runOnUiThread
                     appendLog("AirPlay session active")
+                    // Climate panel expects the strip open; the generic side panel stays closed until the tab/menu.
+                    mainHandler.postDelayed({ maybeAutoShowClimateSidePanel() }, 600L)
                 }
             }
 
@@ -5552,6 +5595,8 @@ class CarPlayHostActivity : ComponentActivity() {
             startSidePanelTyres()
             sidePanelTick.run()
             showSidePanelGripHint()
+        } else {
+            mainHandler.postDelayed({ maybeAutoShowClimateSidePanel() }, 600L)
         }
         MapMirrors.reapply()
         CarPlayBackgroundSession.store(snapshot.controller, snapshot.sink, snapshot.width, snapshot.height,

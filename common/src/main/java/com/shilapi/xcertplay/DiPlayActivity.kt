@@ -1999,7 +1999,9 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 JaecooClimatePanelUi.enabled(this),
             ) {
                 JaecooClimatePanelUi.setEnabled(this, it)
+                // View areas for the strip are fixed at session start — reconnect now so the panel can open.
                 markReconnectNeeded()
+                if (it) reconnectIfRunning()
             }
             if (CarPlayRotation.enabled(this)) {
                 val pictures = CarPlayRotation.Picture.entries

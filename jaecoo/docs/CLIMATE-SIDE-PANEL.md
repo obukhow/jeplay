@@ -76,8 +76,11 @@ Seat heat/vent lives mainly on **`MODULE_CAR_SETTING = 327681`**, not only on HV
 ## Phase 1 — OEM embed in side panel
 
 - Setting: **Climate panel beside CarPlay** (experimental, off by default).
-- Enabling it turns on the existing side panel and pins CarPlay share to **4/6**
-  (panel **⅓**), passenger side on landscape.
+- Enabling it turns on the side panel, pins CarPlay to **4/6** (panel **⅓**),
+  **reconnects immediately**, and keeps the passenger strip **open for the whole
+  session** (drag-close / fullscreen ignored while climate is on). Generic side
+  panel (climate off) still uses the edge tab / in-session **Side panel** on the
+  Connection page of the swipe menu.
 - Host still tries `ActivityView` if a launchable Activity appears (pref override /
   other packages). On current Jaecoo builds that fails → Phase 2.
 - Optional: `startService` OPEN_PANEL can raise the **fullscreen** OEM curtain

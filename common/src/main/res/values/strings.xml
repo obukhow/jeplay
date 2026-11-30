@@ -797,7 +797,8 @@
     <string name="side_panel_show">Side panel</string>
     <string name="side_panel_full_screen">⤢ Full screen</string>
     <string name="settings_jaecoo_climate_panel">Climate panel beside CarPlay (experimental)</string>
-    <string name="settings_jaecoo_climate_panel_description">Puts climate and seat/steering heat in the passenger-side third of the screen while CarPlay keeps two thirds. Tries the OEM HVAC Activity first; if it cannot embed, uses Desay carinfo HVAC commands. Turns on the side panel and pins the ⅓ layout. Off by default. Applies at the next connection.</string>
+    <string name="settings_jaecoo_climate_panel_description">Keeps climate and seat heat in the passenger-side third while CarPlay uses two thirds. Turns on the side panel, reconnects CarPlay, and leaves the strip open for the whole session. Uses Desay HVAC commands; Full OEM climate opens the car\'s own sheet. Off by default.</string>
+    <string name="climate_panel_needs_reconnect">Climate panel is on, but this CarPlay session was started without it. Reconnect CarPlay once.</string>
     <string name="climate_panel_status_oem">OEM climate: %1$s</string>
     <string name="climate_panel_status_fallback_no_oem">OEM climate is a system overlay (no Activity) — using JePlay controls</string>
     <string name="climate_panel_status_fallback_embed">OEM embed failed (%1$s) — using JePlay controls</string>

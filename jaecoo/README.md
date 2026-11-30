@@ -14,7 +14,7 @@ updating when we learn more): **[docs/](docs/)**.
 |------|--------|
 | App name / APK | `JePlay` → artifact `JePlay-<versionName>.apk` |
 | `applicationId` | `ru.jeplay.app` (not upstream `com.shihab.diplay`) |
-| `versionName` | `0.2.21.70` — first three digits track DiPlay upstream; **fourth** is the JePlay-only patch |
+| `versionName` | `0.2.21.71` — first three digits track DiPlay upstream; **fourth** is the JePlay-only patch |
 | `versionCode` | `upstreamCode * 100 + jeplayPatch` (e.g. DiPlay `40` → `4013`) |
 
 When merging a new DiPlay release (e.g. `0.2.22` / code `41`), bump the first three
@@ -34,8 +34,8 @@ Full release steps (bump → assemble → FTP → git tag/push): [deploy.md](dep
 Server layout example:
 
 ```text
-jeplay.ru/version.txt          →  0.2.21.70
-jeplay.ru/download/JePlay-0.2.21.70.apk
+jeplay.ru/version.txt          →  0.2.21.71
+jeplay.ru/download/JePlay-0.2.21.71.apk
 jeplay.ru/download/SHA256SUMS.txt   (optional)
 ```
 

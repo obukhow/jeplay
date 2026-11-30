@@ -12,7 +12,7 @@ in gitignored [`agent_docs/`](../../agent_docs/) — see root [`AGENTS.md`](../.
 | Doc | Topic |
 |-----|--------|
 | [AUDIO-MEDIA-NAV.md](AUDIO-MEDIA-NAV.md) | Media + navigation audio (streams 60/62, BUS02 headrest, DSP nav/VR, probes T3/T7, nav-in-media) |
-| [AUDIO-PHONE-CALLS.md](AUDIO-PHONE-CALLS.md) | CarPlay phone calls (MIC + HFP hold-off; OEM `cp_phone`/BUS03 downlink; SMS hangup/answer) |
+| [AUDIO-PHONE-CALLS.md](AUDIO-PHONE-CALLS.md) | CarPlay phone calls — confirmed recipe (MIC + HFP hold-off; `cp_phone`/BUS03; SMS hangup/answer) |
 | [CLUSTER-WELL.md](CLUSTER-WELL.md) | Instrument-cluster «колодец» (well geometry, resize/shift fits, CarLan «карта есть») |
 | [CLIMATE-SIDE-PANEL.md](CLIMATE-SIDE-PANEL.md) | Climate / seat heat in the right ~⅓ beside CarPlay (OEM embed → carinfo HVAC) |
 | [HUD-CARLAN.md](HUD-CARLAN.md) | HUD arrows/lanes, roundabout icon gap, Media VDB home card (open), SMS VR keys |
