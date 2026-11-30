@@ -638,6 +638,7 @@ class CarPlayHostActivity : ComponentActivity() {
     private var sidePanel: LinearLayout? = null
     // Everything on the panel's card, in one layout so the resize blur covers it as a whole.
     private var sidePanelContents: LinearLayout? = null
+    private var sidePanelClimate: ClimateSidePanelHost? = null
     private var sidePanelBattery: TextView? = null
     // The side panel's tyres (TPMS), front left, front right, rear left, rear right; hidden without a reading.
     private var sidePanelTyres: LinearLayout? = null
@@ -2188,21 +2189,38 @@ class CarPlayHostActivity : ComponentActivity() {
         }
         sidePanelContents = contents
         panel.addView(contents, LinearLayout.LayoutParams(-1, -1))
+        if (JaecooClimatePanelUi.activeInSidePanel(this)) {
+            // Climate fills the strip; keep clock/battery compact below (OEM-like priority).
+            contents.setPadding(dp(16), dp(16), dp(16), dp(12))
+            sidePanelClimate = ClimateSidePanelHost(
+                this,
+                primaryColor = { SIDE_PANEL_PRIMARY },
+                secondaryColor = { SIDE_PANEL_SECONDARY },
+                night = { appNight },
+            ).also { climate ->
+                contents.addView(
+                    climate,
+                    LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = dp(4) },
+                )
+            }
+        }
         contents.addView(android.widget.TextClock(this).apply {
             format24Hour = "HH:mm"
             format12Hour = "h:mm"
-            textSize = 72f
+            textSize = if (sidePanelClimate != null) 28f else 72f
             setTextColor(SIDE_PANEL_PRIMARY)
             gravity = Gravity.CENTER
+            if (sidePanelClimate != null) setPadding(0, dp(4), 0, 0)
         })
         sidePanelBattery = TextView(this).apply {
-            textSize = 30f
+            textSize = if (sidePanelClimate != null) 16f else 30f
             setTextColor(SIDE_PANEL_SECONDARY)
             gravity = Gravity.CENTER
-            setPadding(0, dp(24), 0, dp(32))
+            setPadding(0, if (sidePanelClimate != null) dp(4) else dp(24), 0,
+                if (sidePanelClimate != null) dp(4) else dp(32))
         }
         contents.addView(sidePanelBattery)
-        contents.addView(buildSidePanelTyres())
+        if (sidePanelClimate == null) contents.addView(buildSidePanelTyres())
         return panel
     }
 
@@ -2726,6 +2744,8 @@ class CarPlayHostActivity : ComponentActivity() {
         sidePanelBlurActive = false
         sidePanelBlur?.animate()?.cancel()
         sidePanelBlur?.setImageDrawable(null)
+        sidePanelClimate?.release()
+        sidePanelClimate = null
     }
 
     // The screen edge the side panel would take now (where its tab is), or null when it is shown or unavailable.
@@ -2815,7 +2835,12 @@ class CarPlayHostActivity : ComponentActivity() {
         sidePanel?.let { panel ->
             panel.background = sidePanelBackground()
             val contents = sidePanelContents ?: return@let
-            (contents.getChildAt(0) as? TextView)?.setTextColor(SIDE_PANEL_PRIMARY)
+            sidePanelClimate?.applyTheme()
+            for (i in 0 until contents.childCount) {
+                (contents.getChildAt(i) as? TextView)?.setTextColor(
+                    if (contents.getChildAt(i) === sidePanelBattery) SIDE_PANEL_SECONDARY else SIDE_PANEL_PRIMARY,
+                )
+            }
             sidePanelBattery?.setTextColor(SIDE_PANEL_SECONDARY)
             sidePanelTyreTexts.forEach { it.setTextColor(SIDE_PANEL_PRIMARY) }
             (sidePanelTyres?.getChildAt(0) as? TextView)?.setTextColor(SIDE_PANEL_SECONDARY)

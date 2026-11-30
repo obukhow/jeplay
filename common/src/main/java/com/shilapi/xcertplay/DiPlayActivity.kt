@@ -1990,6 +1990,15 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 SidePanelSettings.setEnabled(this, it)
                 markReconnectNeeded()
             }
+            toggle(
+                card,
+                JaecooClimatePanelUi.title(this),
+                JaecooClimatePanelUi.description(this),
+                JaecooClimatePanelUi.enabled(this),
+            ) {
+                JaecooClimatePanelUi.setEnabled(this, it)
+                markReconnectNeeded()
+            }
             if (CarPlayRotation.enabled(this)) {
                 val pictures = CarPlayRotation.Picture.entries
                 choice(card, getString(R.string.carplay_rotation_picture), listOf(

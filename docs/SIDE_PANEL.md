@@ -32,6 +32,8 @@ Tyre values come from BYD's autoservice binder over DiPlay's own adb shell (read
 
 The panel is an Android view, so it can show anything DiPlay can read or do: vehicle data over the head unit's adb (climate, tyre pressure, doors), controls for the car (for example the climate fids documented for BYD's autoservice), widgets, shortcuts to BYD apps, or the map from another source. With a few more pieces (a wheel key or an automatic rule when parked to show the panel, a layout per screen size, a choice of panel side), DiPlay could act as a launcher around CarPlay rather than a full-screen projection only.
 
+On JePlay, **Climate panel beside CarPlay** (Advanced → Display experimental) fills the passenger-side third with OEM HVAC embed or Desay carinfo controls — see [jaecoo/docs/CLIMATE-SIDE-PANEL.md](../jaecoo/docs/CLIMATE-SIDE-PANEL.md).
+
 ## Other findings from the same research
 
 Tried in the same lab build on the same car, using parameter definitions from Apple's iAP2 message spec in Xcode's CarPlay Simulator (`iap2messages-internal.i2mspecarchive`, read as data):

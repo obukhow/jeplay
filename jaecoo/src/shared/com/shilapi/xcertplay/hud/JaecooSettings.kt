@@ -15,6 +15,8 @@ object JaecooSettings {
     private const val KEY_CLUSTER_WELL_SHIFT_SCALE = "cluster_well_shift_scale"
     private const val KEY_CLUSTER_METER_LAYOUT = "cluster_meter_layout"
     private const val KEY_ENHANCED_SIRI = "enhanced_siri"
+    private const val KEY_CLIMATE_PANEL = "climate_panel"
+    private const val KEY_CLIMATE_OEM_COMPONENT = "climate_oem_component"
     /**
      * Map scale inside the well. 100 → window equals the 500×620 well; 85 → window =
      * well / 0.85, so the fixed 500×620 hole shows more map without revealing the frame edges.
@@ -153,6 +155,31 @@ object JaecooSettings {
 
     fun setEnhancedSiri(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_ENHANCED_SIRI, enabled).commit()
+    }
+
+    /**
+     * Climate / seat-heat controls in the passenger-side side panel beside CarPlay.
+     * Off by default. When enabled, also turns on the side panel and pins CarPlay
+     * to 4/6 of the screen (panel ≈ ⅓). See jaecoo/docs/CLIMATE-SIDE-PANEL.md.
+     */
+    fun climatePanel(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_CLIMATE_PANEL, false)
+
+    fun setClimatePanel(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_CLIMATE_PANEL, enabled).commit()
+    }
+
+    /**
+     * Optional `package/activity` override for OEM climate embed (Phase 1).
+     * Empty → resolve [ClimateOemResolver] candidates at runtime.
+     */
+    fun climateOemComponent(context: Context): String? =
+        prefs(context).getString(KEY_CLIMATE_OEM_COMPONENT, null)?.trim()?.takeIf { it.isNotEmpty() }
+
+    fun setClimateOemComponent(context: Context, component: String?) {
+        prefs(context).edit()
+            .putString(KEY_CLIMATE_OEM_COMPONENT, component?.trim()?.takeIf { it.isNotEmpty() })
+            .commit()
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

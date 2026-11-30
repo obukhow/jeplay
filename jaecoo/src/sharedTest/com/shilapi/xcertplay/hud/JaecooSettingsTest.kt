@@ -85,4 +85,23 @@ class JaecooSettingsTest {
         JaecooSettings.setHudRouteProgress(app, false)
         assertFalse(JaecooSettings.hudRouteProgress(app))
     }
+
+    @Test fun climatePanelDefaultsOff() {
+        assertFalse(JaecooSettings.climatePanel(app))
+    }
+
+    @Test fun climatePanelPersists() {
+        JaecooSettings.setClimatePanel(app, true)
+        assertTrue(JaecooSettings.climatePanel(app))
+        JaecooSettings.setClimatePanel(app, false)
+        assertFalse(JaecooSettings.climatePanel(app))
+    }
+
+    @Test fun climateOemComponentPersists() {
+        assertEquals(null, JaecooSettings.climateOemComponent(app))
+        JaecooSettings.setClimateOemComponent(app, "com.desaysv.svhvac/.MainActivity")
+        assertEquals("com.desaysv.svhvac/.MainActivity", JaecooSettings.climateOemComponent(app))
+        JaecooSettings.setClimateOemComponent(app, null)
+        assertEquals(null, JaecooSettings.climateOemComponent(app))
+    }
 }
