@@ -103,7 +103,10 @@ internal object CarPlayMediaKeys {
             },
             onClusterMapMode = {
                 // JAECOO: circle long-press WELL↔FULL — answer CarLan even if 721705 is dropped.
-                com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.onCircleMapMode()
+                // Drive the toggle from the Presentation slot when CarLan lastArea drifted.
+                com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.onCircleMapMode(
+                    presentationIsWell = JaecooClusterMeter.showsWell(context.applicationContext),
+                )
             },
         )
         // JAECOO: continuous Siri wake while CarPlay is attached (Vosk «привет сири»

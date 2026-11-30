@@ -121,4 +121,40 @@ class JaecooClusterNaviPresenceTest {
             .payload!!.getParcelable<VDNaviDisplayArea>(VDNaviDisplayArea.PAYLOAD_KEY)!!
         assertEquals(JaecooClusterNaviPresence.AREA_FULL, area.naviDisplayArea)
     }
+
+    @Test
+    fun `circle map mode prefers presentation slot over drifted lastArea`() {
+        val layouts = mutableListOf<Int>()
+        JaecooClusterNaviPresence.setClusterMapShown(true)
+        JaecooClusterNaviPresence.onMeterSlot(available = true, full = true) // lastArea=10
+        JaecooClusterNaviPresence.setAreaLayoutListener { layouts += it }
+        events.clear()
+
+        // Visual well while CarLan still thinks full — toggle must go to FULL.
+        JaecooClusterNaviPresence.onCircleMapMode(presentationIsWell = true)
+        JaecooClusterNaviPresence.flushPendingAreaAnswerForTest()
+
+        @Suppress("DEPRECATION")
+        val area = events.last { it.id == VDNaviDisplayArea.EVENT_ID }
+            .payload!!.getParcelable<VDNaviDisplayArea>(VDNaviDisplayArea.PAYLOAD_KEY)!!
+        assertEquals(JaecooClusterNaviPresence.AREA_FULL, area.naviDisplayArea)
+        assertEquals(listOf(JaecooClusterNaviPresence.AREA_FULL), layouts)
+    }
+
+    @Test
+    fun `presence stop keeps layout listener for meter rebind`() {
+        val layouts = mutableListOf<Int>()
+        JaecooClusterNaviPresence.setClusterMapShown(true)
+        JaecooClusterNaviPresence.setAreaLayoutListener { layouts += it }
+
+        JaecooClusterNaviPresence.stop()
+        JaecooClusterNaviPresence.start(app)
+        JaecooClusterNaviPresence.setClusterMapShown(true)
+        events.clear()
+
+        JaecooClusterNaviPresence.onAreaRequest(10)
+        JaecooClusterNaviPresence.flushPendingAreaAnswerForTest()
+
+        assertEquals(listOf(10), layouts)
+    }
 }

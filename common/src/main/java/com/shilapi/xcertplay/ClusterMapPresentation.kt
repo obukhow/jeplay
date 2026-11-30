@@ -181,12 +181,14 @@ internal class ClusterMapPresentation(
         val size = sizeOf(display)
         fun place(view: View?, width: Int = size.x, height: Int = size.y) {
             if (view == null) return
-            val lp = view.layoutParams as? FrameLayout.LayoutParams ?: return
-            if (lp.leftMargin == x && lp.topMargin == y && lp.width == width && lp.height == height) return
+            if (view.layoutParams !is FrameLayout.LayoutParams) return
+            // Always assign — early-return on equal margins left a stuck well shift when only
+            // scale needed resetting, and some OEMs skip no-op layoutParams writes.
             view.layoutParams = FrameLayout.LayoutParams(width, height, Gravity.TOP or Gravity.LEFT).apply {
                 leftMargin = x
                 topMargin = y
             }
+            view.requestLayout()
         }
         fun scaleView(view: View?) {
             if (view == null) return

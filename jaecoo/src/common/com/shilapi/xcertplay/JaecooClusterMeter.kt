@@ -117,9 +117,9 @@ internal object JaecooClusterMeter {
         }
         // Circle / 721705 often never yields a meter broadcast — apply WELL↔FULL from the
         // CarLan area answer so the Presentation tracks the instrument request.
-        com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.setAreaLayoutListener { area ->
-            applyNaviArea(app, area)
-        }
+        // Re-bind every start(): Presence.stop() used to clear the listener on session
+        // recycle and leave circle answers without a Presentation update.
+        bindAreaLayoutListener(app)
         // Re-apply after restore / host re-bind so a surviving Presentation picks up the slot.
         if (!hadLayout || presentations.isNotEmpty()) {
             presentations.toList().forEach { apply(it) }
@@ -201,6 +201,7 @@ internal object JaecooClusterMeter {
 
     fun attach(presentation: ClusterMapPresentation) {
         if (presentation !in presentations) presentations.add(presentation)
+        appContext?.let { bindAreaLayoutListener(it) }
         apply(presentation)
         val slot = layout ?: Layout.WELL
         com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.onMeterSlot(
@@ -208,6 +209,12 @@ internal object JaecooClusterMeter {
             full = slot == Layout.FULL,
         )
         com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.setClusterMapShown(true)
+    }
+
+    private fun bindAreaLayoutListener(app: Context) {
+        com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.setAreaLayoutListener { area ->
+            applyNaviArea(app, area)
+        }
     }
 
     fun detach(presentation: ClusterMapPresentation) {

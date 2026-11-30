@@ -77,8 +77,13 @@ object JaecooClusterNaviPresence {
             publishPresenceLocked(available = true, area = area, force = true)
         }
         // Outside the lock: meter apply may call back into presence.
-        runCatching { onAreaLayout?.invoke(area) }
-            .onFailure { Log.w(TAG, "area layout callback failed", it) }
+        val layout = onAreaLayout
+        if (layout == null) {
+            Log.w(TAG, "area=$area answered but no layout listener (Presentation not bound)")
+        } else {
+            runCatching { layout.invoke(area) }
+                .onFailure { Log.w(TAG, "area layout callback failed", it) }
+        }
     }
 
     fun start(context: Context) = synchronized(lock) {
@@ -130,7 +135,8 @@ object JaecooClusterNaviPresence {
         client.release()
         client = DesayVdbClient()
         app = null
-        onAreaLayout = null
+        // Keep onAreaLayout: JaecooClusterMeter owns it. Clearing here after a mid-session
+        // endNow/restart left circle answers publishing CarLan with no Presentation update.
         Log.i(TAG, "cluster navi presence stopped")
     }
 
@@ -157,11 +163,18 @@ object JaecooClusterNaviPresence {
      * Steering-wheel circle (Desay SMS [com.desaysv.ivi.vdb.event.id.sms.VDValueKey.KEYCODE_PLAY_OR_PAUSE]
      * long-press): QNX asks for the other slot via CabinLan, but CarLan 721705 often never
      * reaches JePlay — answer the toggle locally so the meter does not hang.
+     *
+     * Prefer the Presentation's remembered slot over [lastArea] when they disagree (CarLan can
+     * stay on 10 after a failed layout apply left the map visually in the well).
      */
-    fun onCircleMapMode() {
+    fun onCircleMapMode(presentationIsWell: Boolean? = null) {
         val (target, was) = synchronized(lock) {
             if (!clusterMapShown && app == null) return
-            val previous = lastArea
+            val previous = when (presentationIsWell) {
+                true -> AREA_WELL
+                false -> AREA_FULL
+                null -> lastArea
+            }
             val next = if (previous == AREA_FULL) AREA_WELL else AREA_FULL
             next to previous
         }
@@ -195,7 +208,7 @@ object JaecooClusterNaviPresence {
         lastArea = AREA_WELL
         lastAvailable = false
         pendingArea = null
-        onAreaLayout = null
+        onAreaLayout = null // tests own the listener
         if (appContext != null) {
             client.initialize(appContext)
             publishPresenceLocked(available = true, area = AREA_WELL, force = true)
