@@ -102,10 +102,12 @@ internal object CarPlayMediaKeys {
                 com.shilapi.xcertplay.hud.BydNavigationOutputs.carPlayCall() != null
             },
             onClusterMapMode = {
-                // JAECOO: circle long-press WELL↔FULL — answer CarLan even if 721705 is dropped.
-                // Drive the toggle from the Presentation slot when CarLan lastArea drifted.
+                // JAECOO: circle long-press WELL↔FULL only while our map owns well/full.
+                // Skip when another activity is in the well (do not publish area 10).
+                val app = context.applicationContext
                 com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.onCircleMapMode(
-                    presentationIsWell = JaecooClusterMeter.showsWell(context.applicationContext),
+                    presentationIsWell = JaecooClusterMeter.showsWell(app),
+                    allowed = JaecooClusterMeter.allowsCircleMapToggle(app),
                 )
             },
         )

@@ -138,6 +138,11 @@ JePlay mitigations:
   `ACTION_LONG_RELEASE` (action=4) — otherwise the same hold toggles FULL then
   WELL ~1 s later when the finger lifts (seen on device: action=1 → area 10,
   action=4 → area 9). Dedup window 1.5 s as a safety net.
+- Circle toggle only while JePlay’s map owns the **well or full** slot
+  (`allowsCircleMapToggle`). If another activity is in the well (`HIDDEN` /
+  no Presentation), ignore the key — do not publish area 10 and kick it out.
+  Local reference HUD APKs typically only answer `721705`, they do not invent
+  a circle toggle.
 - Short press on the circle stays media play/pause.
 - `JaecooClusterMeter` owns the area→Presentation listener. `Presence.stop()` must
   **not** clear it — after a session recycle CarLan still answered 9/10 while the

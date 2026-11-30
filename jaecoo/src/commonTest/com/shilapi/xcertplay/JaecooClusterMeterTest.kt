@@ -142,4 +142,37 @@ class JaecooClusterMeterTest {
         val frame = JaecooClusterMeter.frame(JaecooClusterMeter.Layout.HIDDEN, 1920, 720)
         assertEquals(false, frame.visible)
     }
+
+    @Test fun circleToggleOnlyWhileOurMapOwnsWellOrFull() {
+        assertEquals(
+            true,
+            JaecooClusterMeter.allowsCircleMapToggle(
+                JaecooClusterMeter.Layout.WELL, mapAttached = true, effective = JaecooClusterMeter.Layout.WELL,
+            ),
+        )
+        assertEquals(
+            true,
+            JaecooClusterMeter.allowsCircleMapToggle(
+                JaecooClusterMeter.Layout.FULL, mapAttached = true, effective = JaecooClusterMeter.Layout.FULL,
+            ),
+        )
+        assertEquals(
+            false,
+            JaecooClusterMeter.allowsCircleMapToggle(
+                JaecooClusterMeter.Layout.HIDDEN, mapAttached = true, effective = JaecooClusterMeter.Layout.HIDDEN,
+            ),
+        )
+        assertEquals(
+            false,
+            JaecooClusterMeter.allowsCircleMapToggle(
+                null, mapAttached = true, effective = JaecooClusterMeter.Layout.WELL,
+            ),
+        )
+        assertEquals(
+            false,
+            JaecooClusterMeter.allowsCircleMapToggle(
+                JaecooClusterMeter.Layout.WELL, mapAttached = false, effective = JaecooClusterMeter.Layout.WELL,
+            ),
+        )
+    }
 }

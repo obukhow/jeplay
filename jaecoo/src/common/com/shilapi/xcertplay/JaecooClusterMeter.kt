@@ -245,6 +245,24 @@ internal object JaecooClusterMeter {
     fun showsWell(context: Context): Boolean =
         effectiveLayout(context) == Layout.WELL
 
+    /**
+     * Steering-wheel circle may expand/collapse CarPlay only while our map owns the well
+     * or full slot. When another activity is in the well ([Layout.HIDDEN] / no Presentation),
+     * ignore the key so we do not publish area 10 and kick that activity out.
+     */
+    fun allowsCircleMapToggle(context: Context): Boolean =
+        allowsCircleMapToggle(layout, presentations.isNotEmpty(), effectiveLayout(context))
+
+    fun allowsCircleMapToggle(
+        reported: Layout?,
+        mapAttached: Boolean,
+        effective: Layout,
+    ): Boolean {
+        if (!mapAttached) return false
+        if (reported == null || reported == Layout.HIDDEN) return false
+        return effective == Layout.WELL || effective == Layout.FULL
+    }
+
     private fun effectiveLayout(context: Context): Layout =
         if (probingWell()) Layout.WELL
         else shown(AirPlayPersistence.loadClusterSmallWindowMode(context), layout)

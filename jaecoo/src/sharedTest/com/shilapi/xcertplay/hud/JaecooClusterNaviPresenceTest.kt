@@ -123,6 +123,18 @@ class JaecooClusterNaviPresenceTest {
     }
 
     @Test
+    fun `circle map mode ignored when not allowed`() {
+        JaecooClusterNaviPresence.setClusterMapShown(true)
+        JaecooClusterNaviPresence.onMeterSlot(available = true, full = false)
+        events.clear()
+
+        JaecooClusterNaviPresence.onCircleMapMode(presentationIsWell = true, allowed = false)
+        JaecooClusterNaviPresence.flushPendingAreaAnswerForTest()
+
+        assertTrue(events.none { it.id == VDNaviDisplayArea.EVENT_ID })
+    }
+
+    @Test
     fun `circle map mode prefers presentation slot over drifted lastArea`() {
         val layouts = mutableListOf<Int>()
         JaecooClusterNaviPresence.setClusterMapShown(true)

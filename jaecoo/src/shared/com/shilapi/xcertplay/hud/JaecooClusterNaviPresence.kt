@@ -164,10 +164,18 @@ object JaecooClusterNaviPresence {
      * long-press): QNX asks for the other slot via CabinLan, but CarLan 721705 often never
      * reaches JePlay — answer the toggle locally so the meter does not hang.
      *
+     * Only when [allowed]: CarPlay map currently owns the well or full slot. Otherwise another
+     * well activity would be kicked out by a spurious area-10 answer (local HUD reference APKs
+     * do not invent this toggle — they only answer 721705).
+     *
      * Prefer the Presentation's remembered slot over [lastArea] when they disagree (CarLan can
      * stay on 10 after a failed layout apply left the map visually in the well).
      */
-    fun onCircleMapMode(presentationIsWell: Boolean? = null) {
+    fun onCircleMapMode(presentationIsWell: Boolean? = null, allowed: Boolean = true) {
+        if (!allowed) {
+            Log.i(TAG, "circle map mode ignored (CarPlay map not in well/full slot)")
+            return
+        }
         val (target, was) = synchronized(lock) {
             if (!clusterMapShown && app == null) return
             val previous = when (presentationIsWell) {
