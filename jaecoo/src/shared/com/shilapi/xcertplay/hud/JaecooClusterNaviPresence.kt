@@ -26,12 +26,16 @@ import com.desaysv.ivi.vdb.event.id.carlan.bean.VDNaviDisplayCluster
  * - Subscribe to [VDNaviAreaDisplay.EVENT_ID] (721705) from the instrument.
  * - Answer with [VDNaviDisplayCluster.EVENT_ID] (721699) + [VDNaviDisplayArea.EVENT_ID] (721702).
  * - Keep announcing while the cluster Presentation / stream 111 is up.
+ * - On area request (721705, circle key, or CabinLan), delay ~400 ms then answer and notify
+ *   the host so WELL↔FULL layout applies even when the meter broadcast never arrives.
  *
  * Not a package whitelist: TurboDog is not required.
  */
 object JaecooClusterNaviPresence {
     private const val TAG = "DiPlay-JaecooNavi"
     private const val RETRY_MILLIS = 3_000L
+    /** Match the local HUD reference APK: answer area requests after a short delay. */
+    private const val AREA_ANSWER_DELAY_MS = 400L
     private const val IVDBUS_NOTIFY_DESCRIPTOR = "com.desaysv.ivi.vdb.IVDBusNotify"
     private const val TRANSACTION_SUBSCRIBE_CUSTOMIZED = 4
     private const val TRANSACTION_UNSUBSCRIBE_CUSTOMIZED = 5
@@ -60,6 +64,22 @@ object JaecooClusterNaviPresence {
     private var announced = false
     private var lastArea: Int = AREA_WELL
     private var lastAvailable: Boolean = false
+    private var pendingArea: Int? = null
+    /** Invoked on the main thread after an area answer is published (WELL/FULL layout). */
+    private var onAreaLayout: ((area: Int) -> Unit)? = null
+
+    private val answerArea = Runnable {
+        val area: Int
+        synchronized(lock) {
+            area = pendingArea ?: return@Runnable
+            pendingArea = null
+            if (app == null) return@Runnable
+            publishPresenceLocked(available = true, area = area, force = true)
+        }
+        // Outside the lock: meter apply may call back into presence.
+        runCatching { onAreaLayout?.invoke(area) }
+            .onFailure { Log.w(TAG, "area layout callback failed", it) }
+    }
 
     fun start(context: Context) = synchronized(lock) {
         val application = context.applicationContext
@@ -77,7 +97,17 @@ object JaecooClusterNaviPresence {
 
     fun stop() = synchronized(lock) { stopLocked() }
 
+    /**
+     * Host callback when the instrument asks for a navi area (circle / 721705).
+     * Receives CarLan area codes [AREA_FULL] / [AREA_WELL].
+     */
+    fun setAreaLayoutListener(listener: ((area: Int) -> Unit)?) = synchronized(lock) {
+        onAreaLayout = listener
+    }
+
     private fun stopLocked() {
+        handler.removeCallbacks(answerArea)
+        pendingArea = null
         if (announced || lastAvailable) {
             publishPresenceLocked(available = false, area = lastArea, force = true)
         }
@@ -100,6 +130,7 @@ object JaecooClusterNaviPresence {
         client.release()
         client = DesayVdbClient()
         app = null
+        onAreaLayout = null
         Log.i(TAG, "cluster navi presence stopped")
     }
 
@@ -122,6 +153,38 @@ object JaecooClusterNaviPresence {
         if (app != null) publishPresenceLocked(available = available, area = area, force = true)
     }
 
+    /**
+     * Steering-wheel circle (Desay SMS [com.desaysv.ivi.vdb.event.id.sms.VDValueKey.KEYCODE_PLAY_OR_PAUSE]
+     * long-press): QNX asks for the other slot via CabinLan, but CarLan 721705 often never
+     * reaches JePlay — answer the toggle locally so the meter does not hang.
+     */
+    fun onCircleMapMode() {
+        val (target, was) = synchronized(lock) {
+            if (!clusterMapShown && app == null) return
+            val previous = lastArea
+            val next = if (previous == AREA_FULL) AREA_WELL else AREA_FULL
+            next to previous
+        }
+        Log.i(TAG, "circle map mode → area=$target (was $was)")
+        onAreaRequest(target)
+    }
+
+    /** Test / notify hook for a raw instrument area code. */
+    fun onAreaRequest(requestArea: Int) {
+        val area = when {
+            requestArea > 0 -> requestArea
+            lastArea > 0 -> lastArea
+            else -> AREA_WELL
+        }
+        Log.i(TAG, "RequestNaviAreaDisplay=$requestArea → schedule area=$area in ${AREA_ANSWER_DELAY_MS}ms")
+        synchronized(lock) {
+            pendingArea = area
+            lastArea = area
+        }
+        handler.removeCallbacks(answerArea)
+        handler.postDelayed(answerArea, AREA_ANSWER_DELAY_MS)
+    }
+
     /** Test hook. */
     internal fun resetForTest(publisher: ((VDEvent) -> Boolean)?, appContext: Context?) = synchronized(lock) {
         stopLocked()
@@ -131,10 +194,18 @@ object JaecooClusterNaviPresence {
         announced = false
         lastArea = AREA_WELL
         lastAvailable = false
+        pendingArea = null
+        onAreaLayout = null
         if (appContext != null) {
             client.initialize(appContext)
             publishPresenceLocked(available = true, area = AREA_WELL, force = true)
         }
+    }
+
+    /** Test hook: run a pending delayed answer immediately. */
+    internal fun flushPendingAreaAnswerForTest() {
+        handler.removeCallbacks(answerArea)
+        answerArea.run()
     }
 
     private fun publishPresenceLocked(available: Boolean, area: Int, force: Boolean) {
@@ -180,18 +251,6 @@ object JaecooClusterNaviPresence {
         }
     }
 
-    private fun onAreaRequest(requestArea: Int) = synchronized(lock) {
-        Log.i(TAG, "721705 RequestNaviAreaDisplay=$requestArea")
-        val area = when {
-            requestArea > 0 -> requestArea
-            lastArea > 0 -> lastArea
-            else -> AREA_WELL
-        }
-        lastArea = area
-        // Instrument asked — answer even if Presentation is still coming up.
-        publishPresenceLocked(available = true, area = area, force = true)
-    }
-
     private fun ensureBoundLocked() {
         val ctx = app ?: return
         if (binder != null) {
@@ -230,6 +289,7 @@ object JaecooClusterNaviPresence {
     private fun dispatch(event: VDEvent?) {
         if (event == null || event.id != VDNaviAreaDisplay.EVENT_ID) return
         val value = VDNaviAreaDisplay.getValue(event) ?: return
+        Log.i(TAG, "721705 RequestNaviAreaDisplay=${value.requestNaviAreaDisplay}")
         onAreaRequest(value.requestNaviAreaDisplay)
     }
 

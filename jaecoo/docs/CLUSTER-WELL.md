@@ -109,6 +109,21 @@ Publish via `DesayVdbClient` (real CarLan event ids — **not** Media inject).
 Retry every 3 s on failure; re-announce on meter slot; teardown →
 `DisplayCluster=false`. Shipped in **v0.2.21.45**.
 
+### Circle WELL↔FULL (freeze without answer)
+
+Steering-wheel circle is Desay SMS `KEYCODE_PLAY_OR_PAUSE` (26) **long-press**.
+QNX asks via CabinLan `RequestNaviAreaDisplay` (9/10). CarLan `721705` often
+never reaches JePlay; without a `721699`/`721702` answer the meter freezes and
+never emits `desay.broadcast.map.meter.interaction`.
+
+JePlay mitigations:
+
+- Keep the 721705 subscription across HUD worker restarts (do not stop presence
+  when guidance clears).
+- On 721705 **or** circle long-press: wait ~400 ms (same as the local HUD
+  reference APK), answer area 9/10, and apply WELL/FULL via
+  `JaecooClusterMeter.applyNaviArea` even if the meter broadcast is missing.
+
 CarLan vs Media publish rules: [`../README.md`](../README.md) (do not wrap CarLan
 in `InjectEventID`).
 
@@ -120,6 +135,8 @@ in `InjectEventID`).
 - Cluster music card: WELL shows ~8 s after track change; FULL keeps «Постоянно».
 - OEM `com.desaysv.vehicle.carplayapp` can fight JePlay for hotspot / display —
   installer disables it.
+- Short press on the circle may still be media play/pause; only long-press is
+  treated as map mode.
 
 ## Source chats
 
@@ -131,3 +148,4 @@ in `InjectEventID`).
 
 - [ ] First-run guess when panel is really FULL.
 - [ ] When area **11** is required vs **9**.
+- [ ] Optional CabinLan `1114113` subscribe if SMS circle path is insufficient.

@@ -115,10 +115,33 @@ internal object JaecooClusterMeter {
             }
             registered = true
         }
+        // Circle / 721705 often never yields a meter broadcast — apply WELL↔FULL from the
+        // CarLan area answer so the Presentation tracks the instrument request.
+        com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.setAreaLayoutListener { area ->
+            applyNaviArea(app, area)
+        }
         // Re-apply after restore / host re-bind so a surviving Presentation picks up the slot.
         if (!hadLayout || presentations.isNotEmpty()) {
             presentations.toList().forEach { apply(it) }
         }
+    }
+
+    /**
+     * CarLan navi area from the instrument (9 = well, 10 = full). Used when the circle
+     * requests a slot but Desay never emits [ACTION].
+     */
+    fun applyNaviArea(context: Context, area: Int) {
+        val app = context.applicationContext
+        appContext = app
+        val next = when (area) {
+            com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.AREA_FULL -> Layout.FULL
+            else -> Layout.WELL
+        }
+        val changed = next != layout
+        if (changed) remember(app, next)
+        presentations.toList().forEach { apply(it) }
+        Log.i(ClusterMapPresentation.TAG, "navi area=$area → $next changed=$changed")
+        if (changed) onChange?.invoke()
     }
 
     private fun remember(context: Context, next: Layout) {
@@ -136,6 +159,7 @@ internal object JaecooClusterMeter {
     fun stop() {
         probeHandler.removeCallbacks(endProbe)
         probeWellUntilElapsed = 0L
+        com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.setAreaLayoutListener(null)
         val app = appContext
         if (registered && app != null) {
             runCatching { app.unregisterReceiver(receiver) }

@@ -28,6 +28,34 @@ class DesaySmsKeyPolicyTest {
     }
 
     @Test
+    fun circleLongPressTogglesClusterMapMode() {
+        assertTrue(
+            DesaySmsKeyPolicy.togglesClusterMapMode(
+                VDValueKey.KEYCODE_PLAY_OR_PAUSE,
+                VDValueAction.ACTION_LONG_PRESS,
+            ),
+        )
+        assertTrue(
+            DesaySmsKeyPolicy.togglesClusterMapMode(
+                VDValueKey.KEYCODE_PLAY_OR_PAUSE,
+                VDValueAction.ACTION_LONG_RELEASE,
+            ),
+        )
+        assertFalse(
+            DesaySmsKeyPolicy.togglesClusterMapMode(
+                VDValueKey.KEYCODE_PLAY_OR_PAUSE,
+                VDValueAction.ACTION_RELEASE,
+            ),
+        )
+        assertFalse(
+            DesaySmsKeyPolicy.togglesClusterMapMode(
+                VDValueKey.KEYCODE_VR,
+                VDValueAction.ACTION_LONG_PRESS,
+            ),
+        )
+    }
+
+    @Test
     fun callKeysIdlePass() {
         assertEquals(
             DesaySmsKeyPolicy.CallKeyAction.NONE,

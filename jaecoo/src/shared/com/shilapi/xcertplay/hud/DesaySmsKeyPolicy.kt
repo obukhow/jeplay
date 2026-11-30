@@ -12,6 +12,14 @@ object DesaySmsKeyPolicy {
         type == VDValueKey.KEYCODE_VR && action == VDValueAction.ACTION_RELEASE
 
     /**
+     * Jaecoo steering-wheel circle: Desay SMS [VDValueKey.KEYCODE_PLAY_OR_PAUSE] long-press
+     * asks the meter for WELL↔FULL. Short press stays free for media play/pause.
+     */
+    fun togglesClusterMapMode(type: Int, action: Int): Boolean =
+        type == VDValueKey.KEYCODE_PLAY_OR_PAUSE &&
+            (action == VDValueAction.ACTION_LONG_PRESS || action == VDValueAction.ACTION_LONG_RELEASE)
+
+    /**
      * During a CarPlay call, OEM remaps media prev/next to hang-up / answer. With JePlay the
      * platform may not remap, so we treat SMS [VDValueKey.KEYCODE_MEDIA_PREVIOUS] /
      * [VDValueKey.KEYCODE_MEDIA_NEXT] the same way on release while a call card is present.

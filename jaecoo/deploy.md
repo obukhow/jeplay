@@ -172,6 +172,20 @@ Remote: `git@github.com:obukhow/jeplay.git`.
 
 ---
 
+## 6. Optional: install on DesaySV over ADB
+
+Chery blocks `adb install`. Use LocalInstall (same as the web installer):
+
+```bash
+adb devices -l   # expect model:DesaySV
+./jaecoo/install-via-session.sh
+# Windows: jaecoo\install-via-session.cmd path\to\JePlay-<ver>.apk
+```
+
+Look for `LOCALINSTALL_STATUS=0`, then `pm path ru.jeplay.app`.
+
+---
+
 ## Checklist
 
 - [ ] `versionCode` / `versionName` bumped in `mobile/build.gradle.kts`
@@ -181,6 +195,7 @@ Remote: `git@github.com:obukhow/jeplay.git`.
 - [ ] Live `https://jeplay.ru/version.txt` shows the new version
 - [ ] Live APK size matches local file
 - [ ] Annotated tag `v…` pushed to `origin`
+- [ ] (If asked) LocalInstall on connected DesaySV succeeded
 
 ---
 

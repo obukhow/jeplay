@@ -2,7 +2,6 @@ package com.shilapi.xcertplay.hud
 
 import android.content.Context
 import com.desaysv.ivi.vdb.event.VDEvent
-import com.desaysv.ivi.vdb.event.id.carlan.bean.VDNaviAreaDisplay
 import com.desaysv.ivi.vdb.event.id.carlan.bean.VDNaviDigitalInfo
 import com.desaysv.ivi.vdb.event.id.carlan.bean.VDNaviDisplayArea
 import com.desaysv.ivi.vdb.event.id.carlan.bean.VDNaviDisplayCluster
@@ -15,6 +14,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [29])
@@ -87,15 +87,38 @@ class JaecooClusterNaviPresenceTest {
     }
 
     @Test
-    fun `instrument 721705 request is answered with the requested area`() {
-        val request = VDNaviAreaDisplay()
-        request.setRequestNaviAreaDisplay(10)
-        // Simulate notify by going through the public meter path that mirrors the answer.
-        JaecooClusterNaviPresence.onMeterSlot(available = true, full = true)
+    fun `instrument area request is answered after delay with layout callback`() {
+        val layouts = mutableListOf<Int>()
+        JaecooClusterNaviPresence.setClusterMapShown(true)
+        JaecooClusterNaviPresence.setAreaLayoutListener { layouts += it }
+        events.clear()
+
+        JaecooClusterNaviPresence.onAreaRequest(10)
+        assertTrue(events.none { it.id == VDNaviDisplayArea.EVENT_ID })
+
+        ShadowLooper.runMainLooperOneTask()
+        // Delay may need idle + flush; run the scheduled answer explicitly.
+        JaecooClusterNaviPresence.flushPendingAreaAnswerForTest()
 
         @Suppress("DEPRECATION")
         val area = events.last { it.id == VDNaviDisplayArea.EVENT_ID }
             .payload!!.getParcelable<VDNaviDisplayArea>(VDNaviDisplayArea.PAYLOAD_KEY)!!
         assertEquals(10, area.naviDisplayArea)
+        assertEquals(listOf(10), layouts)
+    }
+
+    @Test
+    fun `circle map mode toggles well to full`() {
+        JaecooClusterNaviPresence.setClusterMapShown(true)
+        JaecooClusterNaviPresence.onMeterSlot(available = true, full = false)
+        events.clear()
+
+        JaecooClusterNaviPresence.onCircleMapMode()
+        JaecooClusterNaviPresence.flushPendingAreaAnswerForTest()
+
+        @Suppress("DEPRECATION")
+        val area = events.last { it.id == VDNaviDisplayArea.EVENT_ID }
+            .payload!!.getParcelable<VDNaviDisplayArea>(VDNaviDisplayArea.PAYLOAD_KEY)!!
+        assertEquals(JaecooClusterNaviPresence.AREA_FULL, area.naviDisplayArea)
     }
 }

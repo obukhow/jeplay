@@ -70,7 +70,9 @@ internal object JaecooHudBridge {
         lanes.clear()
         navigation.clear()
         output.stop(context)
-        JaecooClusterNaviPresence.stop()
+        // Keep CarLan 721705 subscription alive across HUD worker restarts /
+        // guidance gaps — dropping it mid-circle-press freezes the meter waiting
+        // for an area answer. Presence stops with the cluster Presentation.
     }
 
     /**

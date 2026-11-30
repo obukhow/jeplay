@@ -45,11 +45,14 @@ object DesaySmsKeys {
     private var onVrRelease: (() -> Unit)? = null
     private var onCallAnswer: (() -> Unit)? = null
     private var onCallHangUp: (() -> Unit)? = null
+    private var onClusterMapMode: (() -> Unit)? = null
     private var callActive: (() -> Boolean)? = null
     private var binder: IBinder? = null
     private var binding = false
     private var subscribed = false
     private var notifyStub: NotifyStub? = null
+    /** Dedup LONG_PRESS + LONG_RELEASE for one physical circle press. */
+    private var lastClusterMapModeAt = 0L
 
     fun available(context: Context): Boolean = try {
         context.packageManager.getPackageInfo(SMS_PACKAGE, 0)
@@ -65,12 +68,14 @@ object DesaySmsKeys {
         onCallAnswer: (() -> Unit)? = null,
         onCallHangUp: (() -> Unit)? = null,
         callActive: (() -> Boolean)? = null,
+        onClusterMapMode: (() -> Unit)? = null,
     ) {
         synchronized(lock) {
             this.onVrRelease = onVrRelease
             this.onCallAnswer = onCallAnswer
             this.onCallHangUp = onCallHangUp
             this.callActive = callActive
+            this.onClusterMapMode = onClusterMapMode
             app = context.applicationContext
             if (!available(context.applicationContext)) {
                 Log.i(TAG, "SMS VDB package missing; wheel VR/call keys ignored")
@@ -93,7 +98,9 @@ object DesaySmsKeys {
             onVrRelease = null
             onCallAnswer = null
             onCallHangUp = null
+            onClusterMapMode = null
             callActive = null
+            lastClusterMapModeAt = 0L
             handler.removeCallbacksAndMessages(null)
             val ctx = app
             if (ctx != null && (binder != null || binding)) {
@@ -149,7 +156,8 @@ object DesaySmsKeys {
                     "${VDValueKey.KEYCODE_MEDIA_NEXT}," +
                     "${VDValueKey.KEYCODE_MEDIA_PREVIOUS}," +
                     "${VDValueKey.KEYCODE_ANSWER_PHONE}," +
-                    "${VDValueKey.KEYCODE_HANGUP_PHONE}]",
+                    "${VDValueKey.KEYCODE_HANGUP_PHONE}," +
+                    "${VDValueKey.KEYCODE_PLAY_OR_PAUSE}]",
             )
         }
     }
@@ -162,11 +170,13 @@ object DesaySmsKeys {
         val vr: (() -> Unit)?
         val answer: (() -> Unit)?
         val hangUp: (() -> Unit)?
+        val clusterMode: (() -> Unit)?
         val active: (() -> Boolean)?
         synchronized(lock) {
             vr = onVrRelease
             answer = onCallAnswer
             hangUp = onCallHangUp
+            clusterMode = onClusterMapMode
             active = callActive
         }
         val inCall = active?.invoke() == true || BydNavigationOutputs.carPlayCall() != null
@@ -185,6 +195,20 @@ object DesaySmsKeys {
             }
             DesaySmsKeyPolicy.CallKeyAction.NONE -> Unit
         }
+        if (DesaySmsKeyPolicy.togglesClusterMapMode(type, action) && clusterMode != null) {
+            val now = android.os.SystemClock.uptimeMillis()
+            val fire: Boolean
+            synchronized(lock) {
+                fire = now - lastClusterMapModeAt > 800L
+                if (fire) lastClusterMapModeAt = now
+            }
+            if (fire) {
+                Log.i(TAG, "circle map mode type=$type action=$action")
+                runCatching { clusterMode() }
+                    .onFailure { Log.w(TAG, "cluster map mode callback failed", it) }
+            }
+            return
+        }
         if (!DesaySmsKeyPolicy.opensSiri(type, action)) return
         if (vr == null) return
         Log.i(TAG, "VR release type=$type action=$action → Siri")
@@ -202,6 +226,7 @@ object DesaySmsKeys {
                 VDValueKey.KEYCODE_MEDIA_PREVIOUS,
                 VDValueKey.KEYCODE_ANSWER_PHONE,
                 VDValueKey.KEYCODE_HANGUP_PHONE,
+                VDValueKey.KEYCODE_PLAY_OR_PAUSE,
             ),
         )
         return VDEvent(VDEventSms.ID_SMS_KEY_EVENT, payload).also { it.createTimeMillis() }

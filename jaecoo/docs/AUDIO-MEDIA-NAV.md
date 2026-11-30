@@ -123,9 +123,9 @@ Mixed-in = `type=102 audioType=media` + `channel=MEDIA`.
 |-----|---------------|-------|
 | `BUS00_MEDIA` | `USAGE_MEDIA` | cabin |
 | `BUS02_NAV_GUIDANCE` | nav guidance (+ prefer); call downlink **fallback** only | headrest |
-| `BUS03_PHONE` | OEM call (`cp_phone` + source 63); JePlay default call path | headrest / PhoneVolume |
+| `BUS03_PHONE` | call (`cp_phone` + source 63); JePlay default — PhoneVolume | headrest |
 
-Call details: [AUDIO-PHONE-CALLS.md](AUDIO-PHONE-CALLS.md).
+Call details (confirmed ≥ 0.2.21.68): [AUDIO-PHONE-CALLS.md](AUDIO-PHONE-CALLS.md).
 
 ## Open
 

@@ -101,6 +101,10 @@ internal object CarPlayMediaKeys {
             callActive = {
                 com.shilapi.xcertplay.hud.BydNavigationOutputs.carPlayCall() != null
             },
+            onClusterMapMode = {
+                // JAECOO: circle long-press WELL↔FULL — answer CarLan even if 721705 is dropped.
+                com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.onCircleMapMode()
+            },
         )
         // JAECOO: continuous Siri wake while CarPlay is attached (Vosk «привет сири»
         // when the model is ready; OEM Desay Enhanced Siri until then). Mic is
