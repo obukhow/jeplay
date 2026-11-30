@@ -123,6 +123,9 @@ JePlay mitigations:
 - On 721705 **or** circle long-press: wait ~400 ms (same as the local HUD
   reference APK), answer area 9/10, and apply WELL/FULL via
   `JaecooClusterMeter.applyNaviArea` even if the meter broadcast is missing.
+- Circle SMS fires only on `ACTION_LONG_PRESS` (action=1). Ignoring
+  `ACTION_LONG_RELEASE` (action=4) — otherwise the same hold toggles FULL then
+  WELL ~1 s later when the finger lifts.
 
 CarLan vs Media publish rules: [`../README.md`](../README.md) (do not wrap CarLan
 in `InjectEventID`).

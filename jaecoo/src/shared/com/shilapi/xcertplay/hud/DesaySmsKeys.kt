@@ -51,8 +51,9 @@ object DesaySmsKeys {
     private var binding = false
     private var subscribed = false
     private var notifyStub: NotifyStub? = null
-    /** Dedup LONG_PRESS + LONG_RELEASE for one physical circle press. */
+    /** Ignore repeat LONG_PRESS chatter from one physical circle hold. */
     private var lastClusterMapModeAt = 0L
+    private const val CLUSTER_MAP_MODE_DEDUP_MS = 1_500L
 
     fun available(context: Context): Boolean = try {
         context.packageManager.getPackageInfo(SMS_PACKAGE, 0)
@@ -199,7 +200,7 @@ object DesaySmsKeys {
             val now = android.os.SystemClock.uptimeMillis()
             val fire: Boolean
             synchronized(lock) {
-                fire = now - lastClusterMapModeAt > 800L
+                fire = now - lastClusterMapModeAt > CLUSTER_MAP_MODE_DEDUP_MS
                 if (fire) lastClusterMapModeAt = now
             }
             if (fire) {

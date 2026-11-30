@@ -35,7 +35,8 @@ class DesaySmsKeyPolicyTest {
                 VDValueAction.ACTION_LONG_PRESS,
             ),
         )
-        assertTrue(
+        // LONG_RELEASE is the finger-up after the same hold — must not toggle again.
+        assertFalse(
             DesaySmsKeyPolicy.togglesClusterMapMode(
                 VDValueKey.KEYCODE_PLAY_OR_PAUSE,
                 VDValueAction.ACTION_LONG_RELEASE,
