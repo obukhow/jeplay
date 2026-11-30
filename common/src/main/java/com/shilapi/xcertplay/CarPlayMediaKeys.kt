@@ -88,11 +88,11 @@ internal object CarPlayMediaKeys {
             val sent = onExternalSiriKey()
             Log.i(TAG, "Desay SMS VR → Siri sent=$sent")
         }
-        // JAECOO: OEM Enhanced Siri wake-word ("Hey Siri") while CarPlay is attached.
-        // Mic is released inside DesayEnhancedSiri before this runs; open Siri with
-        // the same button path as the wheel (2→3). siriAction=4 needs AUXIN and was
-        // opening speechrecognition too early on a silent mic.
-        com.shilapi.xcertplay.siri.DesayEnhancedSiri.start(context) { _ ->
+        // JAECOO: continuous Siri wake while CarPlay is attached (Vosk «привет сири»
+        // when the model is ready; OEM Desay Enhanced Siri until then). Mic is
+        // released inside the active engine before this runs; open Siri with the
+        // same button path as the wheel (2→3).
+        com.shilapi.xcertplay.siri.JaecooSiriWake.start(context) { _ ->
             val active = synchronized(this) { controller } ?: return@start false
             active.requestSiri()
         }
@@ -119,7 +119,7 @@ internal object CarPlayMediaKeys {
         controller = null
         GeelyWheelKeys.stop()
         com.shilapi.xcertplay.hud.DesaySmsKeys.stop()
-        com.shilapi.xcertplay.siri.DesayEnhancedSiri.stop() // JAECOO
+        com.shilapi.xcertplay.siri.JaecooSiriWake.stop() // JAECOO
         releaseLocked()
     }
 

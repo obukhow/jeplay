@@ -6,5 +6,6 @@ import org.junit.Test
 class JaecooCallAudioTest {
     @Test fun carPhoneAudioForcedOnForJePlay() {
         assertTrue(JaecooCallAudio.useCarPhoneAudio())
+        assertTrue(JaecooCallAudio.routeCallViaNavHeadrest())
     }
 }

@@ -988,7 +988,10 @@
     <string name="settings_jaecoo_hud">HUD arrows on Jaecoo J8</string>
     <string name="settings_jaecoo_hud_description">Sends CarPlay turn arrows and distance to the car HUD/cluster through Desay CarLan VDB. Turn it off if the cluster behaves unexpectedly.</string>
     <string name="settings_jaecoo_enhanced_siri">Hey Siri listen (experimental)</string>
-    <string name="settings_jaecoo_enhanced_siri_description">While CarPlay is connected, listens with the car\'s Desay Enhanced Siri engine for \"Hey Siri\" / «Привет, Siri» and opens Siri. Needs microphone permission and OEM wake-word models on the head unit. May conflict with Alice if both hold the mic. Off by default. Applies on the next CarPlay attach, or immediately if already connected.</string>
+    <string name="settings_jaecoo_enhanced_siri_description">While CarPlay is connected, listens on-device for «привет сири» / \"hey siri\" (Vosk) and opens Siri. On first use JePlay downloads native components from jeplay.ru, then a ~45 MB speech model. Until Vosk is ready, the car\'s Desay Enhanced Siri engine is used as a fallback. Needs microphone permission. May conflict with Alice if both hold the mic. On by default. Applies on the next CarPlay attach, or immediately if already connected.</string>
+    <string name="siri_native_preload_title">Hey Siri</string>
+    <string name="siri_native_preload_message">Downloading components for «Hey Siri» / «Привет, Siri»…</string>
+    <string name="siri_native_preload_failed">Could not download Hey Siri components. Check the internet connection and try again from Settings.</string>
     <string name="settings_fce_cluster_guidance">Guidance in the FCE cluster (experimental)</string>
     <string name="settings_fce_cluster_guidance_description">Shows CarPlay arrows and the next-turn distance in the instrument cluster’s navigation view on FCE head units, by writing to the head unit’s vehicle service. Tested on one car only; turn it off if the cluster behaves unexpectedly.</string>
     <string name="settings_cluster_music">Music on cluster (experimental)</string>

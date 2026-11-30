@@ -1,11 +1,19 @@
 # Desay Enhanced Siri natives (Jaecoo)
 
 JePlay loads these libraries for continuous «Hey Siri» / «Привет, Siri».
-They are **not** committed to git (large OEM binaries).
+They are **not** committed to git (large OEM binaries) and **not** packaged
+into the APK. Stage them for the site instead:
 
-## Populate for a device build
+```bash
+./DiPlay/jaecoo/jni/enhanced-siri/copy-from-desay.sh
+./DiPlay/jaecoo/site/download/libs/stage-libs.sh
+# FTP jaecoo/site/download/libs/{manifest.json,*.zip} → jeplay.ru/download/libs/
+```
 
-From the repo root (or any machine that has the Desay CarPlay extract):
+The app downloads the `desay-siri` pack via `SiriNativeLibStore` into
+`filesDir/siri-native-libs/desay-siri/<ver>/`.
+
+## Populate locally (for staging)
 
 ```bash
 ./DiPlay/jaecoo/jni/enhanced-siri/copy-from-desay.sh
@@ -34,9 +42,9 @@ Wake-word resources stay on the head unit (not in the APK):
 - `/product/etc/Res/MVWRes/FirstRes`
 - `/data_extra/carplay/Res/MVWRes/FirstRes`
 
-Without that directory the setting stays inert (`models=missing` in the description).
+Without that directory Desay fallback stays inert (`models=missing`).
 
 ## Runtime fallback
 
-If the APK has no jniLibs copy, JePlay also tries absolute paths under
+After the download pack, JePlay still tries absolute paths under
 `/product/lib64`, `/system/lib64`, and leftover Desay CarPlay install dirs.

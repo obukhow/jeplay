@@ -122,10 +122,10 @@ Mixed-in = `type=102 audioType=media` + `channel=MEDIA`.
 | Bus | Typical usage | Heard |
 |-----|---------------|-------|
 | `BUS00_MEDIA` | `USAGE_MEDIA` | cabin |
-| `BUS02_NAV_GUIDANCE` | nav guidance (+ prefer) | headrest |
-| `BUS03_PHONE` | `USAGE_VOICE_COMMUNICATION` | headrest (calls) |
+| `BUS02_NAV_GUIDANCE` | nav guidance (+ prefer); **also JePlay call downlink** while HFP held off | headrest |
+| `BUS03_PHONE` | `USAGE_VOICE_COMMUNICATION` | headrest when phone amp is alive; silent without HFP |
 
-Call details: [AUDIO-PHONE-CALLS.md](AUDIO-PHONE-CALLS.md).
+Call details (including call↔nav mix on BUS02): [AUDIO-PHONE-CALLS.md](AUDIO-PHONE-CALLS.md).
 
 ## Open
 

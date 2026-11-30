@@ -21,8 +21,8 @@ class DesayEnhancedSiriTest {
 
     private val app: Context get() = RuntimeEnvironment.getApplication()
 
-    @Test fun enhancedSiriDefaultsOff() {
-        assertFalse(JaecooSettings.enhancedSiri(app))
+    @Test fun enhancedSiriDefaultsOn() {
+        assertTrue(JaecooSettings.enhancedSiri(app))
     }
 
     @Test fun enhancedSiriPersists() {

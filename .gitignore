@@ -41,3 +41,5 @@ release-signing.properties
 *.aab
 # Tiny PackageInstaller helper used by the JePlay web installer (not an app release).
 !jaecoo/site/assets/localinstall.apk
+# Hey Siri native packs staged for FTP (see download/libs/stage-libs.sh).
+jaecoo/site/download/libs/*.zip

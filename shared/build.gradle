@@ -11,7 +11,9 @@ android {
         targetSdk = 37
 
         ndk {
-            abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64'
+            // Jaecoo / Chery HUs are arm64; extra ABIs bloated the web-installer APK
+            // (~84 MB) and caused browser "Failed to fetch" on download.
+            abiFilters 'arm64-v8a'
         }
 
         externalNativeBuild {
@@ -41,12 +43,18 @@ android {
         main {
             java.srcDirs += '../jaecoo/src/shared'
             kotlin.srcDirs += '../jaecoo/src/shared'
-            // Optional OEM Enhanced Siri .so files (see jaecoo/jni/enhanced-siri/README.md).
-            jniLibs.srcDirs += '../jaecoo/jni/enhanced-siri'
+            // Enhanced Siri / Vosk .so ships via jeplay.ru/download/libs/ (SiriNativeLibStore),
+            // not the APK — keeps the web installer download small.
         }
         test {
             java.srcDirs += '../jaecoo/src/sharedTest'
             kotlin.srcDirs += '../jaecoo/src/sharedTest'
+        }
+    }
+    packaging {
+        jniLibs {
+            // vosk-android AAR still pulls libvosk.so; load it from the download pack instead.
+            excludes += ['**/libvosk.so']
         }
     }
 }
@@ -54,6 +62,9 @@ dependencies {
     implementation libs.androidx.app
     implementation libs.bouncycastle
     implementation libs.jmdns
+    // Jaecoo: on-device «привет сири» / hey siri phrase spotter (Apache-2.0).
+    // (implementation — flavor-scoped *Implementation is unavailable on this AGP/Gradle.)
+    implementation libs.vosk.android
     testImplementation libs.junit
     testImplementation 'org.robolectric:robolectric:4.17'
 }

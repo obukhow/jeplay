@@ -423,6 +423,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             setupStep = SetupGuide.STEP_CONNECTION
         }
         render()
+        // JAECOO: Hey Siri natives live on jeplay.ru/download/libs/ (not in the APK).
+        JaecooSiriNativePreloader.maybeStart(this)
         scheduleAutomaticVehicleValidation()
         handleWirelessRecovery()
         if (consumeBluetoothAutoConnectIntent(intent)) {

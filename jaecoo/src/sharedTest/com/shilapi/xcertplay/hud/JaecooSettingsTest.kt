@@ -66,8 +66,8 @@ class JaecooSettingsTest {
         assertTrue(JaecooSettings.compatibleVideoDecode(app))
     }
 
-    @Test fun enhancedSiriDefaultsOff() {
-        assertFalse(JaecooSettings.enhancedSiri(app))
+    @Test fun enhancedSiriDefaultsOn() {
+        assertTrue(JaecooSettings.enhancedSiri(app))
     }
 
     @Test fun enhancedSiriPersists() {

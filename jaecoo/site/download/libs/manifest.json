@@ -1,0 +1,17 @@
+{
+  "abi": "arm64-v8a",
+  "packs": [
+    {
+      "id": "vosk",
+      "version": "0.3.75",
+      "file": "vosk-0.3.75-arm64-v8a.zip",
+      "sha256": "16d04507242e688f6d4ab030078437b1ec55cab76a6daab2362b681e4c708fac"
+    },
+    {
+      "id": "desay-siri",
+      "version": "1",
+      "file": "desay-siri-1-arm64-v8a.zip",
+      "sha256": "a9452e498a3ef8b19ce0d657738e6dd01aa6956ff29b0b744e6bf678036f95a0"
+    }
+  ]
+}

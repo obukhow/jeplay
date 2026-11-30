@@ -23,6 +23,17 @@ class DesayAudioAttributesTest {
     }
 
     @Test
+    fun telephonyDownlinkUsesNavHeadrestUsage() {
+        val phone = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+        val attrs = DesayAudioAttributes.telephonyDownlink(phone)
+        assertEquals(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE, attrs.usage)
+        assertEquals(AudioAttributes.CONTENT_TYPE_SPEECH, attrs.contentType)
+    }
+
+    @Test
     fun mediaTagsUsageMusic() {
         val attrs = DesayAudioAttributes.media()
         assertEquals(AudioAttributes.USAGE_MEDIA, attrs.usage)

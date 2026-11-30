@@ -10,9 +10,9 @@ import java.io.File
  * Loads Desay Enhanced Siri native libraries for Jaecoo.
  *
  * Order:
- * 1. APK `jniLibs` via [System.loadLibrary] (when packaged under
- *    `jaecoo/jni/enhanced-siri/`).
- * 2. Absolute paths on the head unit / leftover OEM CarPlay install.
+ * 1. Downloaded pack under [SiriNativeLibStore] (`filesDir/siri-native-libs/`).
+ * 2. APK `jniLibs` / [System.loadLibrary] (legacy fat builds).
+ * 3. Absolute paths on the head unit / leftover OEM CarPlay install.
  */
 object DesayEnhancedSiriNative {
     private const val TAG = "JePlay-EnhanceSiri"
@@ -71,6 +71,13 @@ object DesayEnhancedSiriNative {
 
     fun isLoaded(): Boolean = loaded == true
 
+    /** Clears a failed load so a later download pack can be tried. */
+    @Synchronized
+    fun resetLoadState() {
+        loaded = null
+        loadDetail = "not attempted"
+    }
+
     /** First existing OEM model directory, or null. */
     fun findModelPath(): String? = MODEL_PATHS.firstOrNull { File(it).isDirectory }
 
@@ -82,18 +89,24 @@ object DesayEnhancedSiriNative {
      */
     @Synchronized
     fun ensureLoaded(context: Context? = null): Boolean {
-        loaded?.let { return it }
+        if (loaded == true) return true
+        // Retry after a failed attempt once the download pack lands.
+        if (loaded == false && context != null && SiriNativeLibStore.desayLibDir(context) == null) {
+            return false
+        }
+        loaded = null
         if (!EnhanceSiriController.shouldLoadNatives()) {
             loaded = false
             loadDetail = "skipped on ${Build.FINGERPRINT}"
             return false
         }
-        val nativeDir = context?.applicationInfo?.nativeLibraryDir
+        val downloadedDir = context?.let { SiriNativeLibStore.desayLibDir(it)?.absolutePath }
+        val apkNativeDir = context?.applicationInfo?.nativeLibraryDir
         val ok = runCatching {
             for (name in DEPENDENCY_LIBS) {
-                loadOne(name, nativeDir)
+                loadOne(name, downloadedDir, apkNativeDir)
             }
-            loadOne(JNI_LIB, nativeDir)
+            loadOne(JNI_LIB, downloadedDir, apkNativeDir)
             true
         }.onFailure {
             Log.w(TAG, "native load failed: ${it.message}")
@@ -101,22 +114,18 @@ object DesayEnhancedSiriNative {
         }.getOrDefault(false)
         loaded = ok
         if (ok) {
-            loadDetail = "loaded nativeDir=${nativeDir ?: "none"} models=${findModelPath() ?: "missing"}"
+            loadDetail =
+                "loaded downloaded=${downloadedDir ?: "none"} apkNative=${apkNativeDir ?: "none"} " +
+                    "models=${findModelPath() ?: "missing"}"
             Log.i(TAG, loadDetail)
         }
         return ok
     }
 
-    private fun loadOne(name: String, nativeDir: String?) {
-        // Prefer the APK copy when present (extractNativeLibs=true path).
-        if (nativeDir != null) {
-            val packaged = File(nativeDir, "lib$name.so")
-            if (packaged.isFile) {
-                System.load(packaged.absolutePath)
-                Log.i(TAG, "loaded ${packaged.absolutePath}")
-                return
-            }
-        }
+    private fun loadOne(name: String, downloadedDir: String?, apkNativeDir: String?) {
+        if (loadFromDir(name, downloadedDir)) return
+        // Legacy fat APK copy (extractNativeLibs=true path).
+        if (loadFromDir(name, apkNativeDir)) return
         try {
             System.loadLibrary(name)
             Log.i(TAG, "loadLibrary($name)")
@@ -137,6 +146,17 @@ object DesayEnhancedSiriNative {
             Log.i(TAG, "optional lib$name.so missing; continuing")
             return
         }
-        throw UnsatisfiedLinkError("lib$name.so not found in APK or $LIB_SEARCH_DIRS")
+        throw UnsatisfiedLinkError(
+            "lib$name.so not found in download pack, APK, or $LIB_SEARCH_DIRS",
+        )
+    }
+
+    private fun loadFromDir(name: String, dir: String?): Boolean {
+        if (dir == null) return false
+        val packaged = File(dir, "lib$name.so")
+        if (!packaged.isFile) return false
+        System.load(packaged.absolutePath)
+        Log.i(TAG, "loaded ${packaged.absolutePath}")
+        return true
     }
 }

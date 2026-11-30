@@ -44,6 +44,31 @@ object DesayAudioAttributes {
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
             .build()
 
+    /**
+     * Call downlink while HFP is held off: [USAGE_VOICE_COMMUNICATION] → `BUS03_PHONE` still
+     * plays into a dead HAL path (`phone-bus-speaker` missing). The nav headrest recipe
+     * (usage + BUS02 + nav focus) is audible; keep CarPlay SPEECH content type when present.
+     */
+    fun telephonyDownlink(base: AudioAttributes = navigation()): AudioAttributes {
+        val content =
+            if (base.contentType != AudioAttributes.CONTENT_TYPE_UNKNOWN) base.contentType
+            else AudioAttributes.CONTENT_TYPE_SPEECH
+        if (base.usage == AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE &&
+            readLegacyStreamType(base) <= 0 &&
+            readSourceId(base) < 0
+        ) {
+            return if (base.contentType == content) base
+            else AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                .setContentType(content)
+                .build()
+        }
+        return AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+            .setContentType(content)
+            .build()
+    }
+
     fun media(): AudioAttributes =
         AudioAttributes.Builder()
             .setLegacyStreamType(STREAM_MEDIA)

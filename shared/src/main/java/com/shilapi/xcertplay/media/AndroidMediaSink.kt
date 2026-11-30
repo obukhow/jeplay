@@ -679,7 +679,7 @@ class AndroidMediaSink(
             }
             // JAECOO: Enhanced Siri pauses wake capture while Siri's uplink owns the mic.
             if (config.audioType == "speechrecognition") {
-                com.shilapi.xcertplay.siri.DesayEnhancedSiri.onSpeechRecognitionStarted()
+                com.shilapi.xcertplay.siri.JaecooSiriWake.onSpeechRecognitionStarted()
             }
             // JAECOO: skip MODE_IN_COMMUNICATION — it pairs with silenced VOICE_COMMUNICATION capture.
             if (config.audioType == "telephony" && !speakerphoneCall &&
@@ -710,7 +710,7 @@ class AndroidMediaSink(
             restoreAudioMode(id)
             // JAECOO: resume Hey Siri as soon as Siri's mic uplink ends (no 20 s wait).
             if (id.audioType == "speechrecognition") {
-                com.shilapi.xcertplay.siri.DesayEnhancedSiri.onSpeechRecognitionStopped()
+                com.shilapi.xcertplay.siri.JaecooSiriWake.onSpeechRecognitionStopped()
             }
         }
     }

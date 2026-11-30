@@ -132,12 +132,12 @@ object JaecooSettings {
     }
 
     /**
-     * Continuous OEM wake-word listening ("Hey Siri" / «Привет, Siri») while CarPlay
-     * is connected, using Desay Enhanced Siri natives + onboard MVW models.
-     * Off by default — experimental; needs RECORD_AUDIO and firmware model files.
+     * Continuous wake-word listening («привет сири» / hey siri) while CarPlay is
+     * connected. Prefers on-device Vosk; OEM Desay Enhanced Siri until the model
+     * is ready. On by default; needs RECORD_AUDIO and downloaded native packs.
      */
     fun enhancedSiri(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_ENHANCED_SIRI, false)
+        prefs(context).getBoolean(KEY_ENHANCED_SIRI, true)
 
     fun setEnhancedSiri(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_ENHANCED_SIRI, enabled).commit()

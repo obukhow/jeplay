@@ -12,10 +12,10 @@ in gitignored [`agent_docs/`](../../agent_docs/) — see root [`AGENTS.md`](../.
 | Doc | Topic |
 |-----|--------|
 | [AUDIO-MEDIA-NAV.md](AUDIO-MEDIA-NAV.md) | Media + navigation audio (streams 60/62, BUS02 headrest, DSP nav/VR, probes T3/T7, nav-in-media) |
-| [AUDIO-PHONE-CALLS.md](AUDIO-PHONE-CALLS.md) | CarPlay phone calls (mic, stream 63, resume/`setSourceStatus`, DiPlay settings vs JePlay work) |
+| [AUDIO-PHONE-CALLS.md](AUDIO-PHONE-CALLS.md) | CarPlay phone calls (MIC + HFP hold-off uplink; downlink via nav BUS02; call↔nav overlap) |
 | [CLUSTER-WELL.md](CLUSTER-WELL.md) | Instrument-cluster «колодец» (well geometry, resize/shift fits, CarLan «карта есть») |
 | [HUD-CARLAN.md](HUD-CARLAN.md) | HUD arrows/lanes, Media VDB home card (open), SMS VR keys |
-| [ENHANCED-SIRI.md](ENHANCED-SIRI.md) | Continuous «Hey Siri» / «Привет, Siri» (OEM Enhanced Siri stack) |
+| [ENHANCED-SIRI.md](ENHANCED-SIRI.md) | Continuous «привет сири» / hey siri (Vosk + Desay fallback) |
 | [SOFTAP-WIRELESS.md](SOFTAP-WIRELESS.md) | Built-in Jaecoo SoftAP, credentials, field failures, reconnect |
 | [OTHER-DECISIONS.md](OTHER-DECISIONS.md) | Compatible video decode, Android Auto, which apps to disable |
 

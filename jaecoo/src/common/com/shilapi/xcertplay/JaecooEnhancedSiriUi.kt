@@ -3,10 +3,10 @@ package com.shilapi.xcertplay
 import android.content.Context
 import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.hud.JaecooSettings
-import com.shilapi.xcertplay.siri.DesayEnhancedSiri
+import com.shilapi.xcertplay.siri.JaecooSiriWake
 
 /**
- * Settings helpers for OEM Enhanced Siri on Jaecoo. Keeps the thick copy and
+ * Settings helpers for continuous Siri wake on Jaecoo. Keeps the thick copy and
  * apply path in the jaecoo tree; [DiPlayActivity] owns the Switch row.
  */
 object JaecooEnhancedSiriUi {
@@ -16,13 +16,16 @@ object JaecooEnhancedSiriUi {
     fun description(context: Context): String = buildString {
         append(context.getString(R.string.settings_jaecoo_enhanced_siri_description))
         append('\n')
-        append(DesayEnhancedSiri.statusLine(context))
+        append(JaecooSiriWake.statusLine(context))
     }
 
     fun enabled(context: Context): Boolean = JaecooSettings.enhancedSiri(context)
 
     fun setEnabled(context: Context, enabled: Boolean) {
         JaecooSettings.setEnhancedSiri(context, enabled)
-        DesayEnhancedSiri.applySetting(context)
+        if (enabled) {
+            JaecooSiriNativePreloader.ensureInBackground(context)
+        }
+        JaecooSiriWake.applySetting(context)
     }
 }

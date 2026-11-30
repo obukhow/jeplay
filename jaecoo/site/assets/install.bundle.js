@@ -4698,6 +4698,8 @@ var STRINGS = {
     badVersion: "\u0412 version.txt \u043D\u0435\u0442 \u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0432\u0430\u0435\u043C\u043E\u0439 \u0432\u0435\u0440\u0441\u0438\u0438",
     siteVersion: "\u0412\u0435\u0440\u0441\u0438\u044F \u043D\u0430 \u0441\u0430\u0439\u0442\u0435: {version}",
     downloading: "\u0421\u043A\u0430\u0447\u0438\u0432\u0430\u044E {url}\u2026",
+    downloadRetry: "\u0421\u043A\u0430\u0447\u0438\u0432\u0430\u043D\u0438\u0435 \u043D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C ({message}) \u2014 \u043F\u043E\u0432\u0442\u043E\u0440 {attempt}/{total}\u2026",
+    downloadFailedNetwork: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0441\u043A\u0430\u0447\u0430\u0442\u044C \u0444\u0430\u0439\u043B \u0441 \u0441\u0430\u0439\u0442\u0430 (\u0441\u0435\u0442\u044C / \u0442\u0430\u0439\u043C\u0430\u0443\u0442). \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0438\u043D\u0442\u0435\u0440\u043D\u0435\u0442 \u0438 \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u0435 \u0441\u0442\u0440\u0430\u043D\u0438\u0446\u0443.",
     apkTooSmall: "\u0421\u043A\u0430\u0447\u0430\u043D\u043D\u044B\u0439 APK \u0441\u043B\u0438\u0448\u043A\u043E\u043C \u043C\u0430\u043B\u0435\u043D\u044C\u043A\u0438\u0439 \u2014 \u043F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0444\u0430\u0439\u043B \u043D\u0430 \u0441\u0435\u0440\u0432\u0435\u0440\u0435",
     apkSize: "APK {name}: {mb} \u041C\u0411",
     uploading: "\u0417\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u2192 {path} ({kb} \u041A\u0411)",
@@ -4821,6 +4823,8 @@ var STRINGS = {
     badVersion: "No recognizable version in version.txt",
     siteVersion: "Site version: {version}",
     downloading: "Downloading {url}\u2026",
+    downloadRetry: "Download failed ({message}) \u2014 retry {attempt}/{total}\u2026",
+    downloadFailedNetwork: "Could not download the file from the site (network / timeout). Check your connection and reload the page.",
     apkTooSmall: "Downloaded APK is too small \u2014 check the file on the server",
     apkSize: "APK {name}: {mb} MB",
     uploading: "Uploading \u2192 {path} ({kb} KB)",
@@ -5321,19 +5325,39 @@ async function disconnectDevice() {
   setStatus(t("disconnected"));
   log(t("disconnected"), "dim");
 }
+async function fetchBinary(url, label, { attempts = 3 } = {}) {
+  let lastError = null;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) throw new Error(`${label}: HTTP ${res.status}`);
+      return new Uint8Array(await res.arrayBuffer());
+    } catch (error) {
+      lastError = error;
+      const message = String(error?.message || error);
+      if (attempt < attempts) {
+        log(t("downloadRetry", { message, attempt, total: attempts }), "dim");
+        await new Promise((resolve) => setTimeout(resolve, 800 * attempt));
+        continue;
+      }
+      if (/failed to fetch|networkerror|load failed/i.test(message)) {
+        throw new Error(t("downloadFailedNetwork"));
+      }
+      throw error instanceof Error ? error : new Error(message);
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
 async function fetchLatestRelease() {
   log(t("readingVersion", { url: VERSION_URL }), "dim");
-  const versionRes = await fetch(VERSION_URL, { cache: "no-store" });
-  if (!versionRes.ok) throw new Error(`version.txt: HTTP ${versionRes.status}`);
-  const version = normalizeVersion(await versionRes.text());
+  const versionText = new TextDecoder().decode(await fetchBinary(VERSION_URL, "version.txt"));
+  const version = normalizeVersion(versionText);
   if (!version) throw new Error(t("badVersion"));
   const apkName = `JePlay-${version}.apk`;
   const apkUrl = new URL(apkName, DOWNLOAD_BASE).href;
   log(t("siteVersion", { version }));
   log(t("downloading", { url: apkUrl }), "dim");
-  const apkRes = await fetch(apkUrl, { cache: "no-store" });
-  if (!apkRes.ok) throw new Error(`APK: HTTP ${apkRes.status} (${apkName})`);
-  const buffer2 = new Uint8Array(await apkRes.arrayBuffer());
+  const buffer2 = await fetchBinary(apkUrl, `APK (${apkName})`);
   if (buffer2.byteLength < 1024) throw new Error(t("apkTooSmall"));
   log(t("apkSize", { name: apkName, mb: (buffer2.byteLength / (1024 * 1024)).toFixed(2) }));
   return { version, apkName, buffer: buffer2 };
@@ -5364,11 +5388,15 @@ async function pushBuffer(buffer2, remotePath) {
   await shell(`chmod 644 "${remotePath}"`);
 }
 async function pushAndInstall(buffer2) {
-  const helperRes = await fetch(HELPER_URL, { cache: "no-store" });
-  if (!helperRes.ok) {
-    throw new Error(t("helperMissing", { status: helperRes.status }));
+  let helper;
+  try {
+    helper = await fetchBinary(HELPER_URL, "localinstall.apk");
+  } catch (error) {
+    const message2 = String(error?.message || error);
+    const http = message2.match(/HTTP\s+(\d+)/i);
+    if (http) throw new Error(t("helperMissing", { status: http[1] }));
+    throw error;
   }
-  const helper = new Uint8Array(await helperRes.arrayBuffer());
   await pushBuffer(buffer2, REMOTE_TARGET);
   await pushBuffer(helper, REMOTE_HELPER);
   log(t("tryingPmInstall"), "dim");

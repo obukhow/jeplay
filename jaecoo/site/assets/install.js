@@ -100,6 +100,8 @@ const STRINGS = {
     badVersion: "В version.txt нет распознаваемой версии",
     siteVersion: "Версия на сайте: {version}",
     downloading: "Скачиваю {url}…",
+    downloadRetry: "Скачивание не удалось ({message}) — повтор {attempt}/{total}…",
+    downloadFailedNetwork: "Не удалось скачать файл с сайта (сеть / таймаут). Проверьте интернет и обновите страницу.",
     apkTooSmall: "Скачанный APK слишком маленький — проверьте файл на сервере",
     apkSize: "APK {name}: {mb} МБ",
     uploading: "Загрузка → {path} ({kb} КБ)",
@@ -223,6 +225,8 @@ const STRINGS = {
     badVersion: "No recognizable version in version.txt",
     siteVersion: "Site version: {version}",
     downloading: "Downloading {url}…",
+    downloadRetry: "Download failed ({message}) — retry {attempt}/{total}…",
+    downloadFailedNetwork: "Could not download the file from the site (network / timeout). Check your connection and reload the page.",
     apkTooSmall: "Downloaded APK is too small — check the file on the server",
     apkSize: "APK {name}: {mb} MB",
     uploading: "Uploading → {path} ({kb} KB)",
@@ -773,20 +777,41 @@ async function disconnectDevice() {
   log(t("disconnected"), "dim");
 }
 
+async function fetchBinary(url, label, { attempts = 3 } = {}) {
+  let lastError = null;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) throw new Error(`${label}: HTTP ${res.status}`);
+      return new Uint8Array(await res.arrayBuffer());
+    } catch (error) {
+      lastError = error;
+      const message = String(error?.message || error);
+      if (attempt < attempts) {
+        log(t("downloadRetry", { message, attempt, total: attempts }), "dim");
+        await new Promise((resolve) => setTimeout(resolve, 800 * attempt));
+        continue;
+      }
+      if (/failed to fetch|networkerror|load failed/i.test(message)) {
+        throw new Error(t("downloadFailedNetwork"));
+      }
+      throw error instanceof Error ? error : new Error(message);
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
+
 async function fetchLatestRelease() {
   log(t("readingVersion", { url: VERSION_URL }), "dim");
-  const versionRes = await fetch(VERSION_URL, { cache: "no-store" });
-  if (!versionRes.ok) throw new Error(`version.txt: HTTP ${versionRes.status}`);
-  const version = normalizeVersion(await versionRes.text());
+  const versionText = new TextDecoder().decode(await fetchBinary(VERSION_URL, "version.txt"));
+  const version = normalizeVersion(versionText);
   if (!version) throw new Error(t("badVersion"));
 
   const apkName = `JePlay-${version}.apk`;
   const apkUrl = new URL(apkName, DOWNLOAD_BASE).href;
   log(t("siteVersion", { version }));
   log(t("downloading", { url: apkUrl }), "dim");
-  const apkRes = await fetch(apkUrl, { cache: "no-store" });
-  if (!apkRes.ok) throw new Error(`APK: HTTP ${apkRes.status} (${apkName})`);
-  const buffer = new Uint8Array(await apkRes.arrayBuffer());
+  const buffer = await fetchBinary(apkUrl, `APK (${apkName})`);
   if (buffer.byteLength < 1024) throw new Error(t("apkTooSmall"));
   log(t("apkSize", { name: apkName, mb: (buffer.byteLength / (1024 * 1024)).toFixed(2) }));
   return { version, apkName, buffer };
@@ -823,11 +848,15 @@ async function pushBuffer(buffer, remotePath) {
  * Install via PackageInstaller.Session through a tiny LocalInstall helper (app_process).
  */
 async function pushAndInstall(buffer) {
-  const helperRes = await fetch(HELPER_URL, { cache: "no-store" });
-  if (!helperRes.ok) {
-    throw new Error(t("helperMissing", { status: helperRes.status }));
+  let helper;
+  try {
+    helper = await fetchBinary(HELPER_URL, "localinstall.apk");
+  } catch (error) {
+    const message = String(error?.message || error);
+    const http = message.match(/HTTP\s+(\d+)/i);
+    if (http) throw new Error(t("helperMissing", { status: http[1] }));
+    throw error;
   }
-  const helper = new Uint8Array(await helperRes.arrayBuffer());
 
   await pushBuffer(buffer, REMOTE_TARGET);
   await pushBuffer(helper, REMOTE_HELPER);

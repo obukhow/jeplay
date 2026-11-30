@@ -95,6 +95,15 @@ jeplay.ru/download/version.txt
 jeplay.ru/download/JePlay-<ver>.apk
 jeplay.ru/download/SHA256SUMS.txt
 jeplay.ru/download/SHA.txt          # optional mirror of the latest line
+jeplay.ru/download/libs/manifest.json
+jeplay.ru/download/libs/*.zip       # Hey Siri natives (stage-libs.sh)
+```
+
+Hey Siri packs (when natives change):
+
+```bash
+./jaecoo/site/download/libs/stage-libs.sh
+# FTP jaecoo/site/download/libs/{manifest.json,*.zip} → download/libs/
 ```
 
 ---
