@@ -2191,6 +2191,13 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                     com.shilapi.xcertplay.hud.JaecooSettings.hud(this)) {
                     com.shilapi.xcertplay.hud.JaecooSettings.setHud(this, it)
                 }
+                // JAECOO: optional route remaining / ETA (721700); off until HUD conflict is solved.
+                toggle(
+                    card,
+                    JaecooHudRouteProgressUi.title(this),
+                    JaecooHudRouteProgressUi.description(this),
+                    JaecooHudRouteProgressUi.enabled(this),
+                ) { JaecooHudRouteProgressUi.setEnabled(this, it) }
             }
             // DiLink 3 makes its own dashboard display; either DiLink 4 route stops that, so offer them only to
             // turn off, as the setup guide does (#722).

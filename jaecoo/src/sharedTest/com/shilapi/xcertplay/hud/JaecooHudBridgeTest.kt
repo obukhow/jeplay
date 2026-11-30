@@ -31,6 +31,7 @@ class JaecooHudBridgeTest {
     fun setUp() {
         app = RuntimeEnvironment.getApplication()
         JaecooSettings.setHud(app, true)
+        JaecooSettings.setHudRouteProgress(app, false)
         JaecooHudBridge.resetForTest({ event -> events += event; true }, app)
         events.clear() // drop idle ticks from reset / previous tests
     }
@@ -84,7 +85,8 @@ class JaecooHudBridgeTest {
     }
 
     @Test
-    fun `carplay route remaining and ETA reach Desay TotalInfo`() {
+    fun `carplay route remaining and ETA reach Desay TotalInfo when enabled`() {
+        JaecooSettings.setHudRouteProgress(app, true)
         val previous = TimeZone.getDefault()
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         try {
@@ -112,6 +114,22 @@ class JaecooHudBridgeTest {
     }
 
     @Test
+    fun `route remaining stays off Desay TotalInfo by default`() {
+        maneuver(index = 1, type = 1)
+        route(
+            state = 1,
+            distance = 120,
+            current = 1,
+            arrivalEpoch = 1_700_000_000L,
+            remainingSeconds = 3_600L,
+            remainingMeters = 12_500L,
+        )
+
+        assertTrue(events.any { it.id == VDNaviRoadInfo.EVENT_ID })
+        assertFalse(events.any { it.id == VDNaviTotalInfo.EVENT_ID })
+    }
+
+    @Test
     fun `desay maneuver table matches Desay vocabulary`() {
         assertEquals(2, DesayManeuverCodes.icon(1, 0)) // left
         assertEquals(3, DesayManeuverCodes.icon(2, 0)) // right
@@ -123,8 +141,13 @@ class JaecooHudBridgeTest {
         assertEquals(8, DesayManeuverCodes.icon(4, 0)) // uturn left (RHD)
         assertEquals(19, DesayManeuverCodes.icon(4, 1)) // uturn right (LHD)
         assertEquals(11, DesayManeuverCodes.icon(6, 0)) // enter roundabout
-        assertEquals(12, DesayManeuverCodes.icon(7, 0)) // leave roundabout
-        assertEquals(12, DesayManeuverCodes.icon(28, 0)) // numbered exit → leave
+        assertEquals(12, DesayManeuverCodes.icon(7, 0)) // leave roundabout (no exit #)
+        assertEquals(29, DesayManeuverCodes.icon(28, 0)) // RHD exit 1 → turn/29.png
+        assertEquals(30, DesayManeuverCodes.icon(29, 0)) // RHD exit 2
+        assertEquals(38, DesayManeuverCodes.icon(37, 0)) // RHD exit 10
+        assertEquals(39, DesayManeuverCodes.icon(28, 1)) // LHD exit 1 → turn/39.png
+        assertEquals(48, DesayManeuverCodes.icon(37, 1)) // LHD exit 10
+        assertEquals(12, DesayManeuverCodes.icon(38, 0)) // exit 11+ → generic leave
         assertEquals(15, DesayManeuverCodes.icon(10, 0)) // finish / destination
         assertEquals(0, DesayManeuverCodes.icon(99, 0))
     }

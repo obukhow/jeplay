@@ -74,4 +74,15 @@ class JaecooSettingsTest {
         JaecooSettings.setEnhancedSiri(app, true)
         assertTrue(JaecooSettings.enhancedSiri(app))
     }
+
+    @Test fun hudRouteProgressDefaultsOff() {
+        assertFalse(JaecooSettings.hudRouteProgress(app))
+    }
+
+    @Test fun hudRouteProgressPersists() {
+        JaecooSettings.setHudRouteProgress(app, true)
+        assertTrue(JaecooSettings.hudRouteProgress(app))
+        JaecooSettings.setHudRouteProgress(app, false)
+        assertFalse(JaecooSettings.hudRouteProgress(app))
+    }
 }

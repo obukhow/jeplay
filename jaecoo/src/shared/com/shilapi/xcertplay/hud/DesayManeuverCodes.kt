@@ -6,6 +6,9 @@ package com.shilapi.xcertplay.hud
  *
  * These are **not** BYD Gaode codes ([BydManeuverCodes]). Desay maps manoeuvre
  * names to this vocabulary (`left`→2, `right`→3, `straight`→9, `finish`→15).
+ *
+ * Roundabout numbered exits index `qz_arhud/resource/images/turn/<n>.png`:
+ * RHD 29–38 = exits 1–10, LHD 39–48 = exits 1–10 (same digits, mirrored ring).
  */
 internal object DesayManeuverCodes {
     const val NONE = 0
@@ -22,11 +25,21 @@ internal object DesayManeuverCodes {
     const val DESTINATION = 15
     const val U_TURN_RIGHT = 19
 
+    /** `RoadIcon` for exit 1 (RHD); exits 2..10 are consecutive. */
+    private const val ROUNDABOUT_EXIT_1_RHD = 29
+    /** `RoadIcon` for exit 1 (LHD / Apple drivingSide=1). */
+    private const val ROUNDABOUT_EXIT_1_LHD = 39
+    private const val ROUNDABOUT_EXIT_MAX = 10
+
     /** [drivingSide] 1 is Apple's left-hand driving. */
     fun icon(appleType: Int, drivingSide: Int): Int {
         val leftHand = drivingSide == 1
         if (appleType in 28..46) {
-            // No numbered exits in this table — any leave_roundabout uses 12.
+            val exit = appleType - 27
+            if (exit in 1..ROUNDABOUT_EXIT_MAX) {
+                return (if (leftHand) ROUNDABOUT_EXIT_1_LHD else ROUNDABOUT_EXIT_1_RHD) + exit - 1
+            }
+            // Apple allows up to exit 19; HUD only has glyphs 1–10.
             return ROUNDABOUT_EXIT
         }
         return when (appleType) {

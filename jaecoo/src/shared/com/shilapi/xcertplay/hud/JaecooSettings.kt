@@ -6,6 +6,7 @@ import android.content.Context
 object JaecooSettings {
     private const val PREFS = "diplay_jaecoo"
     private const val KEY_HUD = "hud_enabled"
+    private const val KEY_HUD_ROUTE_PROGRESS = "hud_route_progress"
     private const val KEY_COMPATIBLE_VIDEO_DECODE = "compatible_video_decode"
     private const val KEY_CLUSTER_WELL_SCALE = "cluster_well_scale"
     private const val KEY_CLUSTER_WELL_FIT = "cluster_well_fit"
@@ -55,6 +56,17 @@ object JaecooSettings {
 
     fun setHud(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_HUD, enabled).commit()
+    }
+
+    /**
+     * Also publish whole-route remaining / ETA (`VDNaviTotalInfo` 721700). Off by default:
+     * on some Jaecoo builds that strip appears to fight the turn card and drop guidance.
+     */
+    fun hudRouteProgress(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_HUD_ROUTE_PROGRESS, false)
+
+    fun setHudRouteProgress(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_HUD_ROUTE_PROGRESS, enabled).commit()
     }
 
     /**

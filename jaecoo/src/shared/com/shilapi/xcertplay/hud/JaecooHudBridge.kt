@@ -98,7 +98,9 @@ internal object JaecooHudBridge {
                 val laneCount = strip?.lanes?.size ?: 0
                 // BydLaneGuidanceState.current() returns empty list when iOS hides the strip.
                 val laneShowing = strip != null && strip.lanes.isNotEmpty()
+                val publishProgress = JaecooSettings.hudRouteProgress(app)
                 val routeMeters = apple.remainingMeters
+                    ?.takeIf { publishProgress }
                     ?.coerceIn(0, Int.MAX_VALUE.toLong())?.toInt()
                 output.update(
                     app,
@@ -108,8 +110,9 @@ internal object JaecooHudBridge {
                         roadName = apple.road,
                         nextRoadName = apple.road,
                         routeRemainingMeters = routeMeters,
-                        routeRemainingSeconds = apple.remainingSeconds,
-                        arrivalEpochSeconds = apple.arrivalEpochSeconds,
+                        routeRemainingSeconds = apple.remainingSeconds?.takeIf { publishProgress },
+                        arrivalEpochSeconds = apple.arrivalEpochSeconds?.takeIf { publishProgress },
+                        publishRouteProgress = publishProgress,
                     ),
                 )
                 output.updateLanes(strip)

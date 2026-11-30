@@ -14,7 +14,7 @@ updating when we learn more): **[docs/](docs/)**.
 |------|--------|
 | App name / APK | `JePlay` → artifact `JePlay-<versionName>.apk` |
 | `applicationId` | `ru.jeplay.app` (not upstream `com.shihab.diplay`) |
-| `versionName` | `0.2.21.64` — first three digits track DiPlay upstream; **fourth** is the JePlay-only patch |
+| `versionName` | `0.2.21.65` — first three digits track DiPlay upstream; **fourth** is the JePlay-only patch |
 | `versionCode` | `upstreamCode * 100 + jeplayPatch` (e.g. DiPlay `40` → `4013`) |
 
 When merging a new DiPlay release (e.g. `0.2.22` / code `41`), bump the first three
@@ -34,8 +34,8 @@ Full release steps (bump → assemble → FTP → git tag/push): [deploy.md](dep
 Server layout example:
 
 ```text
-jeplay.ru/version.txt          →  0.2.21.64
-jeplay.ru/download/JePlay-0.2.21.64.apk
+jeplay.ru/version.txt          →  0.2.21.65
+jeplay.ru/download/JePlay-0.2.21.65.apk
 jeplay.ru/download/SHA256SUMS.txt   (optional)
 ```
 
@@ -84,7 +84,7 @@ turn arrows. JePlay publishes Desay **CarLan VDB** events:
 | 721701 | `VDNaviDigitalInfo` | Navi status (`3` guiding, `0` idle) |
 | 721708 | `VDDistNaviContent` | Distance to turn (m) |
 | 721698 | `VDNaviRoadInfo` | RoadIcon + SegRemainDis + road name |
-| 721700 | `VDNaviTotalInfo` | Route remaining m / time left / ETA |
+| 721700 | `VDNaviTotalInfo` | Route remaining / ETA — **opt-in**, off by default |
 | 721697 | `VDNaviLaneInfo` | Lane glyphs (`0x5204`, selected via `0x5201` 0x10/0x12) |
 
 Client path: bind `com.desaysv.ivi.vds.carlan` /
@@ -132,14 +132,19 @@ so HUD showed a single rightmost lane (often with one angle). Fixed in **0.2.21.
 4. Logs: `DiPlay-DesayVdb` (bind / publish failures), `DiPlay-Jaecoo` (guidance sent).
 
 Code: `jaecoo/src/shared/.../hud/DesayVdbClient.kt`, `DesayHudOutput.kt`,
-`media/DesayMediaOutput.kt`. Research notes: [docs/HUD-CARLAN.md](docs/HUD-CARLAN.md).
+`media/DesayMediaOutput.kt`. Research notes: [docs/HUD-CARLAN.md](docs/HUD-CARLAN.md),
+CarLan↔PPS: [docs/HUD-CARLAN-PPS.md](docs/HUD-CARLAN-PPS.md).
+Roundabout: CarPlay types 28–37 → `RoadIcon` 29–38 (RHD) / 39–48 (LHD); type 7
+and exits >10 stay on generic 12.
 
 ## What this overlay does
 
 1. **HUD** — CarPlay `CPManeuver` / iAP2 `0x5201`+`0x5202` → Desay CarLan VDB
    (`DesayVdbClient` / `DesayHudOutput`). Toggle: settings → Advanced → cluster map card.
-   Cluster «карта есть»: `JaecooClusterNaviPresence` answers CarLan `721705` with
-   `721699`/`721702` so the meter does not stay on «карт нет».
+   Route remaining / ETA (`721700`) is a separate experimental toggle, **off** by
+   default (suspected fight with turn hints). Cluster «карта есть»:
+   `JaecooClusterNaviPresence` answers CarLan `721705` with `721699`/`721702` so the
+   meter does not stay on «карт нет».
 2. **Built-in Jaecoo SoftAP** — Connection setup mode that starts the head-unit SoftAP
    like DriveLabs wifihelper / OEM Desay CarPlay: broadcast
    `com.desay.systemui.set_ap_status` + reflective `setWifiApEnabled` (no hotspot UI,

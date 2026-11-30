@@ -31,6 +31,8 @@ internal class DesayHudOutput(
     private var lastRouteRemainingMeters: Int? = null
     private var lastRouteRemainingSeconds: Int? = null
     private var lastArrivalText: String? = null
+    private var lastPublishRouteProgress: Boolean? = null
+    private var totalPublished = false
     private var lastLaneKey: String? = null
     var active: Boolean = false
         private set
@@ -44,9 +46,14 @@ internal class DesayHudOutput(
 
     fun update(context: Context?, guidance: Guidance) {
         val distance = guidance.distanceMeters.coerceAtLeast(0)
-        val routeMeters = guidance.routeRemainingMeters?.coerceAtLeast(0)
-        val routeSeconds = guidance.routeRemainingSeconds?.coerceAtLeast(0)?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt()
-        val arrivalText = formatArrival(guidance.arrivalEpochSeconds)
+        val publishProgress = guidance.publishRouteProgress
+        val routeMeters = guidance.routeRemainingMeters?.takeIf { publishProgress }?.coerceAtLeast(0)
+        val routeSeconds = guidance.routeRemainingSeconds
+            ?.takeIf { publishProgress }
+            ?.coerceAtLeast(0)
+            ?.coerceAtMost(Int.MAX_VALUE.toLong())
+            ?.toInt()
+        val arrivalText = formatArrival(guidance.arrivalEpochSeconds?.takeIf { publishProgress })
         if (active &&
             lastIcon == guidance.icon &&
             lastDistance == distance &&
@@ -54,7 +61,8 @@ internal class DesayHudOutput(
             lastNextRoadName == guidance.nextRoadName &&
             lastRouteRemainingMeters == routeMeters &&
             lastRouteRemainingSeconds == routeSeconds &&
-            lastArrivalText == arrivalText
+            lastArrivalText == arrivalText &&
+            lastPublishRouteProgress == publishProgress
         ) {
             return
         }
@@ -66,15 +74,20 @@ internal class DesayHudOutput(
         lastRouteRemainingMeters = routeMeters
         lastRouteRemainingSeconds = routeSeconds
         lastArrivalText = arrivalText
+        lastPublishRouteProgress = publishProgress
         setStatus(VDNaviDigitalInfo.STATUS_GUIDING)
         publishDistance(distance)
         publishRoad(guidance.icon, distance, guidance.roadName, guidance.nextRoadName)
-        publishTotal(routeMeters, routeSeconds, arrivalText)
-        broadcastAutonavi(context, guidance.copy(
-            distanceMeters = distance,
-            routeRemainingMeters = routeMeters,
-            routeRemainingSeconds = routeSeconds?.toLong(),
-        ))
+        updateTotal(publishProgress, routeMeters, routeSeconds, arrivalText)
+        broadcastAutonavi(
+            context,
+            guidance.copy(
+                distanceMeters = distance,
+                routeRemainingMeters = routeMeters,
+                routeRemainingSeconds = routeSeconds?.toLong(),
+                publishRouteProgress = publishProgress,
+            ),
+        )
     }
 
     fun updateLanes(guidance: BydLaneGuidance?) {
@@ -97,6 +110,11 @@ internal class DesayHudOutput(
         val routeRemainingSeconds: Long? = null,
         /** Arrival unix epoch seconds from iAP2 0x5201 TLV 0x05. */
         val arrivalEpochSeconds: Long? = null,
+        /**
+         * When false (default), skip CarLan `721700` / AutoNavi route-remain extras — suspected to
+         * fight the turn card on some Jaecoo HUDs.
+         */
+        val publishRouteProgress: Boolean = false,
     )
 
     fun stop(context: Context?) {
@@ -109,14 +127,15 @@ internal class DesayHudOutput(
         lastRouteRemainingMeters = null
         lastRouteRemainingSeconds = null
         lastArrivalText = null
+        lastPublishRouteProgress = null
         lastLaneKey = null
         setStatus(VDNaviDigitalInfo.STATUS_IDLE)
         publishDistance(0)
         publishRoad(0, 0, "", "")
-        publishTotal(0, 0, "")
+        clearTotalIfPublished()
         publishLanes(null)
         lastLaneKey = ""
-        broadcastAutonavi(context, Guidance(0, 0, "", "", routeRemainingMeters = 0, routeRemainingSeconds = 0))
+        broadcastAutonavi(context, Guidance(0, 0, "", ""))
     }
 
     private fun setStatus(status: Int) {
@@ -144,14 +163,38 @@ internal class DesayHudOutput(
     }
 
     /** Route totals for the HUD strip: remaining km, time left, ETA clock. */
-    private fun publishTotal(routeMeters: Int?, routeSeconds: Int?, arrivalText: String?) {
-        if (routeMeters == null && routeSeconds == null && arrivalText == null) return
+    private fun updateTotal(
+        publishProgress: Boolean,
+        routeMeters: Int?,
+        routeSeconds: Int?,
+        arrivalText: String?,
+    ) {
+        if (!publishProgress) {
+            clearTotalIfPublished()
+            return
+        }
+        if (routeMeters == null && routeSeconds == null && arrivalText == null) {
+            clearTotalIfPublished()
+            return
+        }
         val info = VDNaviTotalInfo()
         info.setRemDistance(routeMeters ?: 0)
         info.setRemDistanceUint(0) // metres, same family as SegRemainDis / DistNaviContent
         info.setTimeLeft(routeSeconds ?: 0)
         info.setArrivalTime(arrivalText.orEmpty())
         publish(VDNaviTotalInfo.createEvent(info))
+        totalPublished = true
+    }
+
+    private fun clearTotalIfPublished() {
+        if (!totalPublished) return
+        val info = VDNaviTotalInfo()
+        info.setRemDistance(0)
+        info.setRemDistanceUint(0)
+        info.setTimeLeft(0)
+        info.setArrivalTime("")
+        publish(VDNaviTotalInfo.createEvent(info))
+        totalPublished = false
     }
 
     private fun formatArrival(epochSeconds: Long?): String? {
@@ -211,9 +254,11 @@ internal class DesayHudOutput(
                 .putExtra("ICON", guidance.icon)
                 .putExtra("SEG_REMAIN_DIS", guidance.distanceMeters)
                 .putExtra("NEXT_ROAD_NAME", guidance.nextRoadName)
-            guidance.routeRemainingMeters?.let { intent.putExtra("ROUTE_REMAIN_DIS", it) }
-            guidance.routeRemainingSeconds?.let {
-                intent.putExtra("ROUTE_REMAIN_TIME", it.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+            if (guidance.publishRouteProgress) {
+                guidance.routeRemainingMeters?.let { intent.putExtra("ROUTE_REMAIN_DIS", it) }
+                guidance.routeRemainingSeconds?.let {
+                    intent.putExtra("ROUTE_REMAIN_TIME", it.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())
+                }
             }
             if (guidance.roadName.isNotEmpty()) intent.putExtra("ROAD_NAME", guidance.roadName)
             ctx.sendBroadcast(intent)

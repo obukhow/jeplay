@@ -884,6 +884,8 @@
     <string name="settings_jaecoo_compatible_video_decode_description">Декодирует CarPlay как штатное приложение Desay: SurfaceView, отдельные потоки декодирования, показ кадра сразу после готовности, без сброса и пересоздания декодера при росте очереди. Уменьшает «квадраты» и подвисания на Jaecoo. Настройки картинки не применяются. Включено по умолчанию. Переподключает CarPlay.</string>
     <string name="settings_jaecoo_hud">Стрелки HUD на Jaecoo J8</string>
     <string name="settings_jaecoo_hud_description">Отправляет стрелки и расстояние CarPlay на HUD/приборку через Desay CarLan VDB. Отключите, если панель ведёт себя необычно.</string>
+    <string name="settings_jaecoo_hud_route_progress">Остаток маршрута / ETA на HUD (экспериментально)</string>
+    <string name="settings_jaecoo_hud_route_progress_description">Дополнительно отправляет на HUD оставшееся расстояние, время и ETA. По умолчанию выключено: на части машин эта полоса, похоже, вытесняет или гасит стрелки манёвров. Включайте только для проверки этого конфликта.</string>
     <string name="settings_jaecoo_enhanced_siri">Слушать «Привет, Siri» (экспериментально)</string>
     <string name="settings_jaecoo_enhanced_siri_description">Пока CarPlay подключён, слушает на устройстве фразы «привет сири» / hey siri (Vosk) и открывает Siri. При первом запуске JePlay скачивает native-компоненты с jeplay.ru, затем модель речи (~45 МБ). Пока Vosk не готов, используется штатный Desay Enhanced Siri. Нужно разрешение на микрофон. Может конфликтовать с Алисой, если оба держат микрофон. По умолчанию включено. Применяется при следующем подключении CarPlay или сразу, если сессия уже активна.</string>
     <string name="siri_native_preload_title">Привет, Siri</string>
