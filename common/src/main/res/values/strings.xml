@@ -1015,6 +1015,9 @@
     <string name="siri_native_preload_model">Downloading the speech model…</string>
     <string name="siri_native_preload_failed">Could not download Hey Siri components. Check the internet connection, then tap Retry.</string>
     <string name="siri_native_preload_retry">Retry</string>
+    <string name="siri_native_preload_chip">Hey Siri components…</string>
+    <string name="siri_native_preload_chip_model">Speech model…</string>
+    <string name="siri_native_preload_chip_failed">Hey Siri download failed · Tap to retry</string>
     <string name="settings_fce_cluster_guidance">Guidance in the FCE cluster (experimental)</string>
     <string name="settings_fce_cluster_guidance_description">Shows CarPlay arrows and the next-turn distance in the instrument cluster’s navigation view on FCE head units, by writing to the head unit’s vehicle service. Tested on one car only; turn it off if the cluster behaves unexpectedly.</string>
     <string name="settings_cluster_music">Music on cluster (experimental)</string>

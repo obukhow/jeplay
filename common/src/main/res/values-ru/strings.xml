@@ -912,6 +912,9 @@
     <string name="siri_native_preload_model">Скачиваем модель речи…</string>
     <string name="siri_native_preload_failed">Не удалось скачать компоненты «Привет, Siri». Проверьте интернет и нажмите «Повторить».</string>
     <string name="siri_native_preload_retry">Повторить</string>
+    <string name="siri_native_preload_chip">Компоненты «Привет, Siri»…</string>
+    <string name="siri_native_preload_chip_model">Модель речи…</string>
+    <string name="siri_native_preload_chip_failed">Ошибка загрузки · Нажмите, чтобы повторить</string>
     <string name="settings_fce_cluster_guidance">Подсказки на приборной панели FCE (экспериментально)</string>
     <string name="settings_fce_cluster_guidance_description">Показывает стрелки CarPlay и расстояние до следующего манёвра в навигационном виде приборной панели на головных устройствах FCE, записывая данные в сервис автомобиля. Проверено только на одном автомобиле; отключите, если панель ведёт себя необычно.</string>
     <string name="settings_cluster_music">Музыка на приборной панели (экспериментально)</string>

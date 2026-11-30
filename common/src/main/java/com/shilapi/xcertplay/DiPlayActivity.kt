@@ -755,6 +755,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
         setContentView(root)
         ViewCompat.requestApplyInsets(root)
+        // JAECOO: corner chip for Hey Siri pack download (survives Settings re-render).
+        JaecooSiriNativePreloader.reattach(this)
         renderedPage = page
         renderedSettingsCategory = settingsCategory.takeIf { page == "settings" }
         refreshStatus()
