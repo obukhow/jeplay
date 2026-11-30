@@ -1,6 +1,7 @@
 package com.shilapi.xcertplay.network
 
 import com.shilapi.xcertplay.orchestration.ManualHotspotBand
+import com.shilapi.xcertplay.orchestration.ManualHotspotSecurity
 import com.shilapi.xcertplay.orchestration.WirelessHotspotMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,6 +35,32 @@ class JaecooBuiltinHotspotTest {
         assertEquals(
             JaecooBuiltinHotspot.CHANNEL,
             JaecooBuiltinHotspot.preferredChannel(WirelessHotspotMode.JAECOO_BUILTIN, 0),
+        )
+    }
+
+    @Test
+    fun `Jaecoo security is always WPA2`() {
+        assertEquals(ManualHotspotSecurity.WPA2, JaecooBuiltinHotspot.SECURITY)
+        assertEquals(
+            ManualHotspotSecurity.WPA2,
+            JaecooBuiltinHotspot.preferredSecurity(
+                WirelessHotspotMode.JAECOO_BUILTIN,
+                ManualHotspotSecurity.WPA3_TRANSITION,
+            ),
+        )
+        assertEquals(
+            ManualHotspotSecurity.WPA2,
+            JaecooBuiltinHotspot.preferredSecurity(
+                WirelessHotspotMode.JAECOO_BUILTIN,
+                ManualHotspotSecurity.WPA3,
+            ),
+        )
+        assertEquals(
+            ManualHotspotSecurity.WPA3_TRANSITION,
+            JaecooBuiltinHotspot.preferredSecurity(
+                WirelessHotspotMode.MANUAL,
+                ManualHotspotSecurity.WPA3_TRANSITION,
+            ),
         )
     }
 

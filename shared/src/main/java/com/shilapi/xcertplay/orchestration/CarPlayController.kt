@@ -2504,7 +2504,10 @@ class CarPlayController(
                         "Manual hotspot SSID is not configured",
                     )
                 val passphrase = jaecooCredentials?.passphrase ?: config.manualHotspotPassphrase.orEmpty()
-                val security = jaecooCredentials?.security ?: config.manualHotspotSecurity
+                val security = com.shilapi.xcertplay.network.JaecooBuiltinHotspot.preferredSecurity(
+                    hotspotMode,
+                    jaecooCredentials?.security ?: config.manualHotspotSecurity,
+                )
                 // Empty password used to fall back to ManualHotspotSecurity.OPEN via prefs, so this
                 // check was skipped and wireless "connected" forever while the iPhone never joined
                 // the real WPA SoftAP. Built-in Jaecoo SoftAP always needs a saved password.
@@ -2533,6 +2536,7 @@ class CarPlayController(
                     preferredInterface = com.shilapi.xcertplay.network.JaecooBuiltinHotspot.preferredInterface(
                         hotspotMode, config.manualHotspotInterface),
                     adoptLiveConfiguration = hotspotMode == WirelessHotspotMode.JAECOO_BUILTIN,
+                    forceConfiguredSecurity = hotspotMode == WirelessHotspotMode.JAECOO_BUILTIN,
                 )
             }
         }

@@ -946,7 +946,10 @@ class CarPlayHostActivity : ComponentActivity() {
         manualHotspotPassphrase = AirPlayPersistence.loadManualHotspotPassphrase(this)
         manualHotspotBand = AirPlayPersistence.loadManualHotspotBand(this)
         manualHotspotChannel = AirPlayPersistence.loadManualHotspotChannel(this)
-        manualHotspotSecurity = AirPlayPersistence.loadManualHotspotSecurity(this)
+        manualHotspotSecurity = com.shilapi.xcertplay.network.JaecooBuiltinHotspot.preferredSecurity(
+            wirelessHotspotMode,
+            AirPlayPersistence.loadManualHotspotSecurity(this),
+        )
         manualHotspotInterface = AirPlayPersistence.loadManualHotspotInterface(this)
     }
 
@@ -3518,7 +3521,12 @@ class CarPlayHostActivity : ComponentActivity() {
         AirPlayPersistence.saveManualHotspotPassphrase(this, manualHotspotPassphrase)
         AirPlayPersistence.saveManualHotspotBand(this, manualHotspotBand)
         AirPlayPersistence.saveManualHotspotChannel(this, manualHotspotChannel)
-        AirPlayPersistence.saveManualHotspotSecurity(this, manualHotspotSecurity)
+        val hotspotSecurity = com.shilapi.xcertplay.network.JaecooBuiltinHotspot.preferredSecurity(
+            wirelessHotspotMode,
+            manualHotspotSecurity,
+        )
+        manualHotspotSecurity = hotspotSecurity
+        AirPlayPersistence.saveManualHotspotSecurity(this, hotspotSecurity)
         AirPlayPersistence.saveManualHotspotInterface(this, manualHotspotInterface)
         AirPlayPersistence.saveLocationReportingEnabled(this, locationReportingEnabled)
         AirPlayPersistence.saveAutoStartOnBoot(this, autoStartOnBoot)
@@ -4509,6 +4517,9 @@ class CarPlayHostActivity : ComponentActivity() {
                 ?: return@setOnCheckedChangeListener
             if (wirelessHotspotMode == selected) return@setOnCheckedChangeListener
             wirelessHotspotMode = selected
+            if (selected == WirelessHotspotMode.JAECOO_BUILTIN) {
+                manualHotspotSecurity = com.shilapi.xcertplay.network.JaecooBuiltinHotspot.SECURITY
+            }
             hotspotStatus = HotspotStatus(state = if (wirelessEnabled) getString(R.string.hotspot_state_stopped) else getString(R.string.hotspot_state_off))
             updateHotspotStatusBlock()
             updateManualHotspotFields()

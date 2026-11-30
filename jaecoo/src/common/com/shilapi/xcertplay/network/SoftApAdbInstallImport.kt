@@ -17,7 +17,7 @@ import java.io.File
  * DIPLAY_SOFTAP_IMPORT_V1
  * ssid_b64=…
  * pass_b64=…
- * security=1
+ * security=1   (SoftApConfiguration type; import always stores WPA2)
  * ```
  */
 object SoftApAdbInstallImport {
@@ -49,12 +49,10 @@ object SoftApAdbInstallImport {
                 log("softap import: empty passphrase for ssid=$ssid — not applying")
                 return false
             }
-            val security = when (map["security"]?.toIntOrNull()) {
-                0 -> ManualHotspotSecurity.OPEN
-                2 -> ManualHotspotSecurity.WPA3_TRANSITION
-                3 -> ManualHotspotSecurity.WPA3
-                else -> ManualHotspotSecurity.WPA2
-            }
+            // SoftApConfiguration may report WPA3-transition; Built-in Jaecoo always
+            // advertises WPA2 on the wire (see JaecooBuiltinHotspot.SECURITY).
+            val reported = map["security"]?.toIntOrNull()
+            val security = JaecooBuiltinHotspot.SECURITY
             AirPlayPersistence.saveWirelessHotspotMode(context, WirelessHotspotMode.JAECOO_BUILTIN)
             AirPlayPersistence.saveManualHotspotSsid(context, ssid)
             AirPlayPersistence.saveManualHotspotPassphrase(context, passphrase)
@@ -62,7 +60,10 @@ object SoftApAdbInstallImport {
             AirPlayPersistence.saveManualHotspotInterface(context, JaecooBuiltinHotspot.INTERFACE)
             AirPlayPersistence.saveManualHotspotBand(context, JaecooBuiltinHotspot.BAND)
             AirPlayPersistence.saveManualHotspotChannel(context, JaecooBuiltinHotspot.CHANNEL)
-            log("softap import: saved $ssid (${security.name}, passphraseLen=${passphrase.length})")
+            log(
+                "softap import: saved $ssid (${security.name}, passphraseLen=${passphrase.length}" +
+                    if (reported != null) ", apconfigSecurity=$reported)" else ")",
+            )
             applied = true
             true
         } catch (error: Exception) {

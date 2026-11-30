@@ -65,8 +65,10 @@ Wi‑Fi Direct on Jaecoo.
 | AirPlay on **7001** not 7000 | OEM CarPlay still holds 7000 — disable stock app (+ TurboDog), reboot. |
 | «no longer paired» | Stale pairing. |
 
-Prefer **WPA2** over WPA3. Site «Диагностика подключения» analyses
-`diplay.log` over ADB.
+Built-in Jaecoo **always** advertises **WPA2** on iAP2 (`0x5703` / StartSession),
+even when SoftApConfiguration or the installer import reports WPA3-transition.
+A mismatched `securityType` left phones on the SoftAP with `tcpAccepted=0`.
+Site «Диагностика подключения» analyses `diplay.log` over ADB.
 
 ## Reconnect ~30 s (open)
 

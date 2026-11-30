@@ -40,6 +40,11 @@ class ManualHotspotManager(
      * Used by Jaecoo SoftAP, which starts with factory credentials (e.g. HS00…).
      */
     private val adoptLiveConfiguration: Boolean = false,
+    /**
+     * When true, iAP2 always gets [security] even if SoftApConfiguration reports another type.
+     * Jaecoo SoftAP may claim WPA3-transition while the live AP is WPA2-only.
+     */
+    private val forceConfiguredSecurity: Boolean = false,
 ) : WirelessHotspotManager {
     private val appContext = context.applicationContext
     private val interfaces = ManualHotspotInterfaces(appContext, onDiagnostic, preferredInterface)
@@ -116,6 +121,7 @@ class ManualHotspotManager(
             else -> passphrase
         }
         val publishSecurity = when {
+            forceConfiguredSecurity -> expectedSecurity
             adoptingLive -> readConfiguration!!.security
             else -> readConfiguration?.security ?: expectedSecurity
         }

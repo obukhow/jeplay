@@ -68,7 +68,9 @@ object JaecooSoftApCredentials {
             liveMatchesSaved && !savedPassphrase.isNullOrEmpty() -> savedPassphrase
             else -> null
         }
-        val security = live?.security ?: savedSecurity
+        val reportedSecurity = live?.security ?: savedSecurity
+        // Always WPA2 on the wire for Built-in Jaecoo (SoftAP may mis-report WPA3-transition).
+        val security = JaecooBuiltinHotspot.SECURITY
         val source = when {
             live == null -> "settings"
             live.hasPassphrase -> live.source
@@ -80,6 +82,12 @@ object JaecooSoftApCredentials {
             log(
                 "jaecoo softap credentials: live ssid=${live.ssid} differs from saved " +
                     "ssid=${savedSsid ?: "<blank>"}; dropping saved passphrase to protect iPhone SoftAP keys",
+            )
+        }
+        if (reportedSecurity != security) {
+            log(
+                "jaecoo softap credentials: forcing ${security.name} for iAP2 " +
+                    "(reported=$reportedSecurity)",
             )
         }
         log(

@@ -5802,7 +5802,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         toast(getString(R.string.saved_for_your_next_connection))
     }
 
-    /** JAECOO: SoftAP defaults matching Desay OEM / wifihelper (wlan1, 5 GHz / ch 149). */
+    /** JAECOO: SoftAP defaults matching Desay OEM / wifihelper (wlan1, 5 GHz / ch 149, WPA2). */
     private fun applyJaecooHotspotDefaults() {
         if (AirPlayPersistence.loadManualHotspotInterface(this).isBlank()) {
             AirPlayPersistence.saveManualHotspotInterface(this, com.shilapi.xcertplay.network.JaecooBuiltinHotspot.INTERFACE)
@@ -5813,6 +5813,10 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         if (AirPlayPersistence.loadManualHotspotChannel(this) == 0) {
             AirPlayPersistence.saveManualHotspotChannel(this, com.shilapi.xcertplay.network.JaecooBuiltinHotspot.CHANNEL)
         }
+        AirPlayPersistence.saveManualHotspotSecurity(
+            this,
+            com.shilapi.xcertplay.network.JaecooBuiltinHotspot.SECURITY,
+        )
     }
 
     private fun textInput(title: String, current: String, secret: Boolean, save: (String) -> Unit) {

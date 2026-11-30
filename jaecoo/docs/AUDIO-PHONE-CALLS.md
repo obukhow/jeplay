@@ -1,29 +1,48 @@
 # Desay CarPlay phone calls vs JePlay
 
-Status: **mic + BUS02 downlink confirmed (JePlay ≥ 0.2.21.60).** Default downlink
-switched to **OEM phone tags → BUS03 / PhoneVolume** (needs in-car verify).
-Nav/BUS02 remains a one-line fallback via `JaecooCallAudio.routeCallViaNavHeadrest()`.
+Status: **both directions + volume + wheel keys confirmed on car
+(JePlay ≥ 0.2.21.68, 2026-11-30).**
 
-Working recipe (HFP held off for mic):
+## How we got there (recipe that works)
+
+JePlay is not `sharedUserId=system`, so a stock-like call needs three layers:
+
+1. **Mic:** plain `MIC`, no `MODE_IN_COMMUNICATION` (`JaecooTelephonyMic`).
+2. **Keep Android out of `MODE_IN_CALL`:** hold the car’s **HEADSET_CLIENT** off
+   while CarPlay is up (`JaecooHfpCallGuard` + `bluetooth_disabled_profiles`
+   bit `1<<16` when needed). Otherwise concurrent-capture zeroes the app’s
+   `AudioRecord` even though the HAL still hears the cabin mic.
+3. **Downlink on the phone amp (not nav):** mirror OEM focus/attrs from a live
+   stock-CarPlay capture — `USAGE_VOICE_COMMUNICATION` + Bundle
+   `key_car_audio_type=cp_phone`, `key_source_id=63`, prefer `BUS03_PHONE`.
+   That puts the track on ExtCarAudioService **groupId=4** / DSP **PhoneVolume**,
+   so the volume knob raises/lowers the far end (media bar stays put).
+
+Wheel keys (OEM remaps prev→hangup at platform level when *it* sees a call;
+JePlay may not get that remap): subscribe Desay SMS VDB and on release while a
+CarPlay call card is present map **prev / hangup → `endCall()`**,
+**next / answer → `answerCall()`** (`DesaySmsKeys` + `DesaySmsKeyPolicy`,
+wired from `CarPlayMediaKeys`).
 
 | Direction | Path |
 |-----------|------|
-| **Uplink** | plain `MIC` (`JaecooTelephonyMic`) + **HEADSET_CLIENT held off** (`JaecooHfpCallGuard`) so Telecom never enters `MODE_IN_CALL` |
-| **Downlink (default)** | `USAGE_VOICE_COMMUNICATION` + bundle `key_car_audio_type=cp_phone`, `key_source_id=63` + prefer `BUS03_PHONE` (`DesayAudioAttributes.telephonyDownlink`) so volume keys drive DSP **PhoneVolume** |
-| **Downlink (fallback)** | set `routeCallViaNavHeadrest() = true` → nav usage + BUS02 + nav focus (`telephonyDownlinkViaNav`) if OEM tags leave BUS03 silent from JePlay’s UID |
-| **Wheel keys** | Desay SMS: media **prev** / hangup → `endCall()`; media **next** / answer → `answerCall()` while a CarPlay call card is present |
+| **Uplink** | `MIC` + HFP hold-off |
+| **Downlink** | `cp_phone` + source **63** + prefer `BUS03_PHONE` (`DesayAudioAttributes.telephonyDownlink`) |
+| **Volume** | same phone group as OEM (`PhoneVolume` / BUS03 gain) |
+| **Keys** | SMS prev→hang up, next→answer |
+| **Fallback** | `JaecooCallAudio.routeCallViaNavHeadrest() = true` → nav/BUS02 (used briefly in 0.2.21.59–60 when BUS03 was silent under HFP-off *without* `cp_phone` tags) |
 
-Code: `JaecooCallAudio`, `JaecooHfpCallGuard`, `JaecooTelephonyMic`,
-`DesayAudioAttributes.telephonyDownlink`, `DesayDspPhoneChannel`, `DesaySmsKeys`,
-hooks in `AndroidMediaSink` / `PhoneAudioRoute` / `CarPlayMediaKeys`.
+Also on telephony start: self-managed Telecom phone route + best-effort DSP
+`CHANNEL_PHONE` (`PhoneAudioRoute`, `DesayDspPhoneChannel`).
+
+Code entry points: `JaecooCallAudio`, `JaecooHfpCallGuard`, `JaecooTelephonyMic`,
+`DesayAudioAttributes`, `DesaySmsKeys`, hooks in `AndroidMediaSink` /
+`CarPlayMediaKeys` (search `JAECOO` / `cp_phone` / `viaNavHeadrest`).
 
 ## Call vs navigation overlap
 
-With the **nav fallback** only: call and turn-by-turn share `BUS02_NAV_GUIDANCE` +
-the nav focus pool — voices can mix in the headrest.
-
-With the **default OEM phone path**: call is on BUS03 / PhoneVolume; nav prompts
-stay on BUS02 — they no longer share one amp path (still verify ducking on car).
+Default path: call on **BUS03**, nav prompts on **BUS02** — separate amp groups.
+Nav-fallback only (if ever re-enabled): call and TBT share BUS02 and can mix.
 
 ## Stock Desay CarPlay (reference extract)
 
@@ -98,23 +117,24 @@ mutes media volume on transient loss and may re-request focus on
 route or call speakerphone at install; telephony start may enable the
 experimental Telecom route for the call amp.
 
-## Decision (2026-11-29, car-confirmed ≥ 0.2.21.60)
+## Decision (car-confirmed: uplink/downlink ≥ 0.2.21.60; OEM bus + keys ≥ 0.2.21.68)
 
 1. **Uplink (source):** OEM plain `MIC` + no communication mode
    (`JaecooTelephonyMic`, 0.2.21.47). `VOICE_COMMUNICATION` was silenced; plain
    `MIC` alone was **still** silent under HFP `MODE_IN_CALL`.
 2. **Uplink (HFP):** while CarPlay is up, hold the car's **HEADSET_CLIENT**
    profile off (`JaecooHfpCallGuard`, 0.2.21.51) so Telecom never enters
-   `MODE_IN_CALL` for the mirrored cellular call. Ordinary apps cannot capture
-   during a voice call (Android concurrent-capture); OEM CarPlay is
-   `sharedUserId=system` and is exempt. Disconnect keeps A2DP sink; no full
-   Bluetooth radio restart. Needs ADB shell for `bluetooth_disabled_profiles`
-   when the reflection disconnect is not enough to stop reconnects.
-3. **Downlink (0.2.21.59–60):** nav/BUS02 workaround while HFP off (confirmed audible).
-4. **Downlink (OEM tags):** default is now `cp_phone` + source **63** + prefer BUS03
-   so PhoneVolume tracks the knob (OEM capture 2026-11-30). If silent from app UID,
-   flip `routeCallViaNavHeadrest()` back to true.
-5. **Keys:** Desay SMS prev/next → hang up / answer during call.
+   `MODE_IN_CALL`. Ordinary apps cannot capture during a voice call (Android
+   concurrent-capture); OEM CarPlay is `sharedUserId=system` and is exempt.
+   Disconnect keeps A2DP sink. May need ADB shell for
+   `bluetooth_disabled_profiles` when reflection disconnect is not enough.
+3. **Downlink interim (0.2.21.59–60):** nav/BUS02 while HFP off — audible, but
+   volume knob did not track PhoneVolume.
+4. **Downlink final (0.2.21.68):** OEM tags `cp_phone` + `key_source_id=63` +
+   prefer BUS03 (from stock capture). Audible **and** volume keys work from
+   JePlay’s UID — tags were enough without system UID.
+5. **Keys (0.2.21.68):** Desay SMS prev/next (and hangup/answer codes) →
+   `endCall` / `answerCall` while a call card is present — confirmed on wheel.
 6. Settings (`call_echo_cancellation`, etc.) do not change bus routing.
 
 ## Source chats
@@ -132,8 +152,8 @@ CarPlay **disabled** (`enabled=3`).
 | Bus | Role |
 |-----|------|
 | `BUS00_MEDIA` | media |
-| `BUS02_NAV_GUIDANCE` | nav / headrest path (**also call downlink while HFP off**) |
-| **`BUS03_PHONE`** | phone / call (policy selects it; silent without HFP phone-bus-speaker) |
+| `BUS02_NAV_GUIDANCE` | nav / headrest (call **fallback** only) |
+| **`BUS03_PHONE`** | phone / call + PhoneVolume (JePlay default with `cp_phone` tags) |
 | `BUS13_RING` | `USAGE_CP_RING` |
 | `BUS11_TTS_VR` | Siri / VR / assistant |
 | `BUS04_INPUT` | cabin mic input bus |
@@ -153,10 +173,10 @@ CarPlay **disabled** (`enabled=3`).
 | P3_media | USAGE_MEDIA | `BUS00_MEDIA` |
 | P4_nav | USAGE_NAV + prefer BUS02 | `BUS02_NAV_GUIDANCE` |
 
-**Ear check (driver):** P1/P2 (phone bus) heard in the **headrest** when HFP /
-phone amp path is alive; P3 media in the **cabin**. With HFP held off for mic,
-P1-style tracks write to BUS03 but stay silent — use P4-style (nav) for audible
-call downlink.
+**Ear check (driver):** P1/P2 (phone bus) heard in the **headrest** when the
+phone amp path is armed; P3 media in the **cabin**. Plain VOICE usage under
+HFP-off used to write BUS03 silently (`phone-bus-speaker` missing); OEM
+`cp_phone` + source 63 from JePlay (0.2.21.68) opens that path without HFP.
 
 ### Live call timeline
 
@@ -186,12 +206,16 @@ zeros. OEM CarPlay is `sharedUserId=system` and uses plain **`MIC`** without
 `bluetooth_disabled_profiles` bit `1<<16`. Uplink works; downlink on BUS03
 writes PCM but HAL `unable to find path 'phone-bus-speaker'`.
 
-**Fix 3 (0.2.21.59 / confirmed 0.2.21.60):** `JaecooCallAudio.routeCallViaNavHeadrest`
-— call downlink uses nav usage + BUS02 + nav focus. Both directions OK on car.
+**Fix 3 (0.2.21.59 / confirmed 0.2.21.60):** temporary nav/BUS02 downlink while
+HFP off — both directions OK, volume knob wrong group.
 
-### OEM live call (2026-11-30, stock `com.desaysv.vehicle.carplayapp`)
+**Fix 4 (0.2.21.68, car-confirmed):** OEM `cp_phone` + source 63 + prefer BUS03
+(`telephonyDownlink`, `routeCallViaNavHeadrest=false`) + Desay SMS prev/next →
+hang up / answer. Both directions, PhoneVolume, and wheel keys OK on JePlay.
 
-Confirmed on car (local capture under `agent_docs/oem-call-capture/`; not in git):
+### OEM live call capture (2026-11-30, stock `com.desaysv.vehicle.carplayapp`)
+
+What we copied into JePlay (local capture under `agent_docs/oem-call-capture/`):
 
 | Piece | OEM behaviour |
 |-------|----------------|
@@ -199,21 +223,8 @@ Confirmed on car (local capture under `agent_docs/oem-call-capture/`; not in git
 | Downlink attrs | `USAGE_VOICE_COMMUNICATION` + bundle **`key_car_audio_type=cp_phone`**, **`key_source_id=63`** (`SvCarAudioType` / focus `stream=cp_phone`) |
 | Bus / volume | `ExtCarAudioService` **groupId=4** → DSP **`PhoneVolume`** → HAL gain on **`BUS03_PHONE`**. Media volume UI stays unchanged. |
 | Mic | `AUDIO_SOURCE_MIC` @ 48 kHz; process **uid 1000** (system). Telecom `In ring or call` stayed **false** (no HFP client Telecom call). |
-| Steering prev | Platform remaps to **`PHONE_HANG_UP`** (`systemKeyCode: 14` → phoneLink keycode 12); ends call. |
-
-### In-car verify (OEM-tag downlink)
-
-With JePlay active during a call, expect logcat:
-
-- attrs / focus with `key_car_audio_type=cp_phone`, `key_source_id=63`
-- volume → `setDspVolumeForAddress groupId=4` / `PhoneVolume` / `BUS03_PHONE`
-- mic `peakDbfs` not silent
-- SMS prev → `endCall` / hangup; next → `answerCall` on ring
-
-If downlink silent: set `JaecooCallAudio.routeCallViaNavHeadrest()` to `true`.
+| Steering prev | Platform remaps to **`PHONE_HANG_UP`** (`systemKeyCode: 14`); JePlay instead handles SMS media prev/next itself. |
 
 ### Still open
 
-- [ ] Confirm OEM-tag BUS03 downlink + PhoneVolume from JePlay UID on car.
 - [ ] Music resume polish after hangup.
-- [ ] If nav fallback is needed again: suppress/duck nav prompts while telephony is active.
