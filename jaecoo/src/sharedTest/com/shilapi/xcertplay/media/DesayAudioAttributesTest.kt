@@ -23,12 +23,28 @@ class DesayAudioAttributesTest {
     }
 
     @Test
-    fun telephonyDownlinkUsesNavHeadrestUsage() {
+    fun telephonyDownlinkUsesOemCpPhoneTags() {
         val phone = AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
             .build()
         val attrs = DesayAudioAttributes.telephonyDownlink(phone)
+        assertEquals(AudioAttributes.USAGE_VOICE_COMMUNICATION, attrs.usage)
+        assertEquals(AudioAttributes.CONTENT_TYPE_SPEECH, attrs.contentType)
+        assertEquals(DesayAudioAttributes.SOURCE_PHONE, DesayAudioAttributes.readSourceId(attrs))
+        assertEquals(
+            DesayAudioAttributes.CAR_AUDIO_TYPE_CP_PHONE,
+            DesayAudioAttributes.readCarAudioType(attrs),
+        )
+    }
+
+    @Test
+    fun telephonyDownlinkViaNavUsesNavHeadrestUsage() {
+        val phone = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+            .build()
+        val attrs = DesayAudioAttributes.telephonyDownlinkViaNav(phone)
         assertEquals(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE, attrs.usage)
         assertEquals(AudioAttributes.CONTENT_TYPE_SPEECH, attrs.contentType)
     }

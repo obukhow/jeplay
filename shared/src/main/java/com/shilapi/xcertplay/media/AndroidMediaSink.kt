@@ -2212,9 +2212,11 @@ private class AudioRenderer(
             preferNavGuidanceBus(built)
         }
         if (mappedChannel == AudioChannel.PHONE) {
-            // JAECOO: pin to BUS02 headrest — BUS03 phone-bus-speaker is missing without HFP.
+            // JAECOO: OEM path pins BUS03; nav fallback pins BUS02 when phone-bus is silent.
             if (JaecooCallAudio.routeCallViaNavHeadrest()) {
                 preferNavGuidanceBus(built)
+            } else {
+                preferPhoneBus(built)
             }
             val listener = AudioRouting.OnRoutingChangedListener { routing -> checkCallRoute(routing.routedDevice) }
             if (runCatching { built.addOnRoutingChangedListener(listener, Handler(Looper.getMainLooper())) }.isSuccess) {
@@ -2279,6 +2281,15 @@ private class AudioRenderer(
      * track on the cabin media path.
      */
     private fun preferNavGuidanceBus(track: AudioTrack) {
+        preferBus(track, NAV_GUIDANCE_BUS_ADDRESS, label = "nav")
+    }
+
+    /** JAECOO: pin call downlink to BUS03_PHONE so PhoneVolume / volume keys track the far end. */
+    private fun preferPhoneBus(track: AudioTrack) {
+        preferBus(track, PHONE_BUS_ADDRESS, label = "phone")
+    }
+
+    private fun preferBus(track: AudioTrack, address: String, label: String) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
         val manager = audioManager ?: return
         val outputs = manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).filter { it.isSink }
@@ -2286,22 +2297,21 @@ private class AudioRenderer(
             .filter { it.type == AudioDeviceInfo.TYPE_BUS }
             .joinToString(",") { "${it.address ?: "?"}" }
         val bus = outputs.firstOrNull { device ->
-            device.type == AudioDeviceInfo.TYPE_BUS &&
-                device.address == NAV_GUIDANCE_BUS_ADDRESS
+            device.type == AudioDeviceInfo.TYPE_BUS && device.address == address
         }
         if (bus == null) {
-            Log.w(TAG, "nav preferredDevice missing $NAV_GUIDANCE_BUS_ADDRESS buses=[$buses]")
+            Log.w(TAG, "$label preferredDevice missing $address buses=[$buses]")
             return
         }
         val preferred = runCatching { track.setPreferredDevice(bus) }.getOrDefault(false)
         Log.i(
             TAG,
-            "nav preferredDevice address=${bus.address} ok=$preferred buses=[$buses] " +
+            "$label preferredDevice address=${bus.address} ok=$preferred buses=[$buses] " +
                 routedDeviceSummary(track),
         )
         runCatching {
             report(
-                "Audio: nav preferredDevice address=${bus.address} ok=$preferred " +
+                "Audio: $label preferredDevice address=${bus.address} ok=$preferred " +
                     routedDeviceSummary(track),
             )
         }
@@ -2402,10 +2412,10 @@ private class AudioRenderer(
     ): AudioAttributes = when (selection.channel) {
         AudioChannel.NAVIGATION -> DesayAudioAttributes.withNavigationSource(attributes)
         AudioChannel.MEDIA -> DesayAudioAttributes.withMediaStream(attributes)
-        // JAECOO: call downlink uses the proven nav headrest recipe while HFP is held off.
+        // JAECOO: OEM cp_phone attrs by default; nav recipe only when routeCallViaNavHeadrest.
         AudioChannel.PHONE ->
-            if (JaecooCallAudio.routeCallViaNavHeadrest()) DesayAudioAttributes.telephonyDownlink(attributes)
-            else attributes
+            if (JaecooCallAudio.routeCallViaNavHeadrest()) DesayAudioAttributes.telephonyDownlinkViaNav(attributes)
+            else DesayAudioAttributes.telephonyDownlink(attributes)
         else -> attributes
     }
 
@@ -2722,9 +2732,10 @@ private class AudioRenderer(
         playbackStarted = true
         // Re-pin after play(); some Desay policies ignore preferredDevice set while stopped.
         if (mappedChannel == AudioChannel.NAVIGATION) preferNavGuidanceBus(track)
-        // JAECOO: same re-pin for call-via-nav-headrest.
-        if (mappedChannel == AudioChannel.PHONE && JaecooCallAudio.routeCallViaNavHeadrest()) {
-            preferNavGuidanceBus(track)
+        // JAECOO: re-pin call track to phone or nav bus.
+        if (mappedChannel == AudioChannel.PHONE) {
+            if (JaecooCallAudio.routeCallViaNavHeadrest()) preferNavGuidanceBus(track)
+            else preferPhoneBus(track)
         }
         reportNavigationPlayback(track)
         if (rebufferCount > 0 && rebufferRecoverReportCount < MAX_REBUFFER_REPORTS) {
@@ -2926,6 +2937,7 @@ private class AudioRenderer(
     private companion object {
         const val TAG = "xcertplay-usb"
         const val NAV_GUIDANCE_BUS_ADDRESS = "BUS02_NAV_GUIDANCE"
+        const val PHONE_BUS_ADDRESS = "BUS03_PHONE"
         const val AAC_OBJECT_TYPE_LC = 2
         const val MIN_OPUS_PACKET_BYTES = 4
         const val OPUS_CODEC_DELAY_NANOS = 6_500_000L

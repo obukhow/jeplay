@@ -8,7 +8,11 @@ import com.shilapi.xcertplay.telecom.PhoneAudioRoute
 /**
  * Desay call downlink needs the car's phone amp path. Holding HFP off (for mic) removes the
  * Telecom [android.media.AudioManager.MODE_IN_CALL] that normally opens that path, so JePlay
- * must hold its own self-managed Telecom call and arm DSP [CHANNEL_PHONE] while telephony plays.
+ * arms DSP [CHANNEL_PHONE], self-managed Telecom phone audio, and OEM-like `cp_phone` attrs.
+ *
+ * Default: [USAGE_VOICE_COMMUNICATION] + `key_car_audio_type=cp_phone` / `key_source_id=63` →
+ * BUS03 / PhoneVolume (OEM live capture). If that path is silent from JePlay's UID, flip
+ * [routeCallViaNavHeadrest] to true for the nav/BUS02 workaround.
  *
  * See [jaecoo/docs/AUDIO-PHONE-CALLS.md].
  */
@@ -19,11 +23,11 @@ object JaecooCallAudio {
     fun useCarPhoneAudio(): Boolean = true
 
     /**
-     * Play call downlink on the nav headrest path (BUS02 + nav usage/focus). BUS03 stays
-     * selected by policy for [android.media.AudioAttributes.USAGE_VOICE_COMMUNICATION], but
-     * with HFP held off the HAL has no `phone-bus-speaker` route — PCM is written and silent.
+     * Emergency fallback: play call downlink on the nav headrest path (BUS02 + nav usage/focus)
+     * when OEM `cp_phone` tags leave BUS03 silent with HFP held off. Default **false** — use
+     * [DesayAudioAttributes.telephonyDownlink] (phone volume group) instead.
      */
-    fun routeCallViaNavHeadrest(): Boolean = true
+    fun routeCallViaNavHeadrest(): Boolean = false
 
     /** Before telephony capture/playback: HFP off, self-managed phone state on, DSP phone channel. */
     fun onTelephonyStarted(context: Context?) {
@@ -40,9 +44,12 @@ object JaecooCallAudio {
         } else {
             Log.w(TAG, "telephony started without context; HFP/Telecom skipped")
         }
-        // DSP binder is best-effort (may be blocked for untrusted_app); nav-bus downlink is the reliable path.
         DesayDspPhoneChannel.setPhoneActive(true)
-        Log.i(TAG, "telephony downlink viaNavHeadrest=${routeCallViaNavHeadrest()}")
+        Log.i(
+            TAG,
+            "telephony downlink viaNavHeadrest=${routeCallViaNavHeadrest()} " +
+                "oemCpPhone=${!routeCallViaNavHeadrest()}",
+        )
     }
 
     /** Telephony stream ended; leave PhoneAudioRoute to [PhoneAudioRoute.carPlayCall] from call state. */

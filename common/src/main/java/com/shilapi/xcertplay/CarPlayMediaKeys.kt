@@ -83,11 +83,25 @@ internal object CarPlayMediaKeys {
         desayMedia.initialize(context.applicationContext)
         controller = next
         GeelyWheelKeys.start(context)
-        // JAECOO: VR wheel key arrives on Desay SMS VDB, not as Android KeyEvent.
-        com.shilapi.xcertplay.hud.DesaySmsKeys.start(context) {
-            val sent = onExternalSiriKey()
-            Log.i(TAG, "Desay SMS VR → Siri sent=$sent")
-        }
+        // JAECOO: VR + call wheel keys arrive on Desay SMS VDB, not as Android KeyEvent.
+        com.shilapi.xcertplay.hud.DesaySmsKeys.start(
+            context,
+            onVrRelease = {
+                val sent = onExternalSiriKey()
+                Log.i(TAG, "Desay SMS VR → Siri sent=$sent")
+            },
+            onCallAnswer = {
+                val sent = next.answerCall()
+                Log.i(TAG, "Desay SMS next/answer → answerCall sent=$sent")
+            },
+            onCallHangUp = {
+                val sent = next.endCall()
+                Log.i(TAG, "Desay SMS prev/hangup → endCall sent=$sent")
+            },
+            callActive = {
+                com.shilapi.xcertplay.hud.BydNavigationOutputs.carPlayCall() != null
+            },
+        )
         // JAECOO: continuous Siri wake while CarPlay is attached (Vosk «привет сири»
         // when the model is ready; OEM Desay Enhanced Siri until then). Mic is
         // released inside the active engine before this runs; open Siri with the

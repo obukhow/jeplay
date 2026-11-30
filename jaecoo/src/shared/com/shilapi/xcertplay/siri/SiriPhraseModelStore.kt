@@ -27,7 +27,7 @@ object SiriPhraseModelStore {
     private const val MARKER = ".ready"
 
     private val downloading = AtomicBoolean(false)
-    private val listeners = mutableListOf<() -> Unit>()
+    private val listeners = mutableListOf<(Boolean) -> Unit>()
     private val lock = Any()
 
     enum class Status {
@@ -64,39 +64,40 @@ object SiriPhraseModelStore {
     /**
      * Starts a background download when the model is missing.
      * No-op when already ready or a download is in flight.
-     * [onReady] runs on a worker thread after a successful install.
+     * [onDone] receives whether [isReady] after the attempt (worker thread).
      */
-    fun ensureDownloaded(context: Context, onReady: (() -> Unit)? = null) {
+    fun ensureDownloaded(context: Context, onDone: ((Boolean) -> Unit)? = null) {
         val app = context.applicationContext
         if (isReady(app)) {
-            onReady?.invoke()
+            onDone?.invoke(true)
             return
         }
-        if (onReady != null) {
-            synchronized(lock) { listeners.add(onReady) }
+        if (onDone != null) {
+            synchronized(lock) { listeners.add(onDone) }
         }
         if (!downloading.compareAndSet(false, true)) {
             Log.i(TAG, "model download already in progress")
             return
         }
         thread(name = "vosk-siri-download", isDaemon = true) {
+            var ok = false
             try {
                 downloadAndExtract(app)
-                if (isReady(app)) {
+                ok = isReady(app)
+                if (ok) {
                     Log.i(TAG, "model ready at ${modelDir(app).absolutePath}")
-                    val pending = synchronized(lock) {
-                        listeners.toList().also { listeners.clear() }
-                    }
-                    pending.forEach { runCatching(it) }
                 } else {
                     Log.w(TAG, "download finished but model not ready")
-                    synchronized(lock) { listeners.clear() }
                 }
             } catch (t: Throwable) {
                 Log.w(TAG, "model download failed", t)
-                synchronized(lock) { listeners.clear() }
+                ok = false
             } finally {
                 downloading.set(false)
+                val pending = synchronized(lock) {
+                    listeners.toList().also { listeners.clear() }
+                }
+                pending.forEach { runCatching { it(ok) } }
             }
         }
     }

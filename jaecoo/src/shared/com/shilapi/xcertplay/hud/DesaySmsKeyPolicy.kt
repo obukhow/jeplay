@@ -5,7 +5,27 @@ import com.desaysv.ivi.vdb.event.id.sms.VDValueKey
 
 /** Pure policy for Desay SMS steering-wheel keys → CarPlay actions. */
 object DesaySmsKeyPolicy {
+    enum class CallKeyAction { NONE, ANSWER, HANG_UP }
+
     /** Short click on the VR / voice key (same edge the OEM voice key uses). */
     fun opensSiri(type: Int, action: Int): Boolean =
         type == VDValueKey.KEYCODE_VR && action == VDValueAction.ACTION_RELEASE
+
+    /**
+     * During a CarPlay call, OEM remaps media prev/next to hang-up / answer. With JePlay the
+     * platform may not remap, so we treat SMS [VDValueKey.KEYCODE_MEDIA_PREVIOUS] /
+     * [VDValueKey.KEYCODE_MEDIA_NEXT] the same way on release while a call card is present.
+     */
+    fun callKeyAction(type: Int, action: Int, callActive: Boolean): CallKeyAction {
+        if (!callActive || action != VDValueAction.ACTION_RELEASE) return CallKeyAction.NONE
+        return when (type) {
+            VDValueKey.KEYCODE_MEDIA_PREVIOUS,
+            VDValueKey.KEYCODE_HANGUP_PHONE,
+            -> CallKeyAction.HANG_UP
+            VDValueKey.KEYCODE_MEDIA_NEXT,
+            VDValueKey.KEYCODE_ANSWER_PHONE,
+            -> CallKeyAction.ANSWER
+            else -> CallKeyAction.NONE
+        }
+    }
 }

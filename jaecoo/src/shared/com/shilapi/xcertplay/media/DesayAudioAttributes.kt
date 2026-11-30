@@ -16,17 +16,27 @@ import android.os.Bundle
  * made guidance audible on cabin speakers instead. Pin the track with
  * [android.media.AudioTrack.setPreferredDevice] BUS02; keep content as CarPlay sends it (SPEECH).
  *
+ * **Phone** (OEM live capture 2026-11-30): `USAGE_VOICE_COMMUNICATION` + bundle
+ * `key_car_audio_type=cp_phone`, `key_source_id=63` so ExtCarAudioService drives DSP
+ * PhoneVolume / `BUS03_PHONE`. May be ignored for non-system UIDs — see
+ * [JaecooCallAudio.routeCallViaNavHeadrest] fallback.
+ *
  * [AudioAttributes.Builder.addBundle] / [AudioAttributes.getBundle] exist from API 29 but are
- * missing from some compile stubs, so they are reached reflectively when reading.
+ * missing from some compile stubs, so they are reached reflectively.
  */
 object DesayAudioAttributes {
     const val KEY_SOURCE_ID = "key_source_id"
+    const val KEY_CAR_AUDIO_TYPE = "key_car_audio_type"
+    const val CAR_AUDIO_TYPE_CP_PHONE = "cp_phone"
 
     /**
      * Source id reported on focus-grant callbacks for CarPlay alert/nav. Never written into our
-     * attributes — it forced cabin routing for JePlay.
+     * navigation attributes — it forced cabin routing for JePlay.
      */
     const val SOURCE_NAVIGATION = 38
+
+    /** OEM CarPlay phone focus / attrs (`SvCarAudioType` / `stream=cp_phone`). */
+    const val SOURCE_PHONE = 63
 
     /**
      * OEM legacy stream for CarPlay media (accessory source type 0). Not a public Android
@@ -45,11 +55,29 @@ object DesayAudioAttributes {
             .build()
 
     /**
-     * Call downlink while HFP is held off: [USAGE_VOICE_COMMUNICATION] → `BUS03_PHONE` still
-     * plays into a dead HAL path (`phone-bus-speaker` missing). The nav headrest recipe
-     * (usage + BUS02 + nav focus) is audible; keep CarPlay SPEECH content type when present.
+     * OEM-like call downlink: [USAGE_VOICE_COMMUNICATION] + `cp_phone` / source **63** so the
+     * car's phone volume group (BUS03) tracks the knob. Keep CarPlay SPEECH content when present.
      */
-    fun telephonyDownlink(base: AudioAttributes = navigation()): AudioAttributes {
+    fun telephonyDownlink(base: AudioAttributes? = null): AudioAttributes {
+        val content =
+            if (base != null && base.contentType != AudioAttributes.CONTENT_TYPE_UNKNOWN) base.contentType
+            else AudioAttributes.CONTENT_TYPE_SPEECH
+        val builder = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+            .setContentType(content)
+        val bundle = Bundle().apply {
+            putString(KEY_CAR_AUDIO_TYPE, CAR_AUDIO_TYPE_CP_PHONE)
+            putInt(KEY_SOURCE_ID, SOURCE_PHONE)
+        }
+        addBundle(builder, bundle)
+        return builder.build()
+    }
+
+    /**
+     * Fallback when OEM phone tags leave BUS03 silent (HFP held off, no phone-bus-speaker):
+     * reuse the proven nav headrest recipe (usage + BUS02 + nav focus).
+     */
+    fun telephonyDownlinkViaNav(base: AudioAttributes = navigation()): AudioAttributes {
         val content =
             if (base.contentType != AudioAttributes.CONTENT_TYPE_UNKNOWN) base.contentType
             else AudioAttributes.CONTENT_TYPE_SPEECH
@@ -105,10 +133,13 @@ object DesayAudioAttributes {
 
     fun readSourceId(attributes: AudioAttributes): Int {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return -1
-        val bundle = runCatching {
-            AudioAttributes::class.java.getMethod("getBundle").invoke(attributes) as? Bundle
-        }.getOrNull() ?: return -1
+        val bundle = readBundle(attributes) ?: return -1
         return bundle.getInt(KEY_SOURCE_ID, -1)
+    }
+
+    fun readCarAudioType(attributes: AudioAttributes): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        return readBundle(attributes)?.getString(KEY_CAR_AUDIO_TYPE)
     }
 
     fun readLegacyStreamType(attributes: AudioAttributes): Int =
@@ -116,4 +147,18 @@ object DesayAudioAttributes {
             // Hidden on some stubs; OEM and framework both keep it on the attributes.
             AudioAttributes::class.java.getMethod("getLegacyStreamType").invoke(attributes) as Int
         }.getOrDefault(-1)
+
+    private fun readBundle(attributes: AudioAttributes): Bundle? =
+        runCatching {
+            AudioAttributes::class.java.getMethod("getBundle").invoke(attributes) as? Bundle
+        }.getOrNull()
+
+    private fun addBundle(builder: AudioAttributes.Builder, bundle: Bundle) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        runCatching {
+            AudioAttributes.Builder::class.java
+                .getMethod("addBundle", Bundle::class.java)
+                .invoke(builder, bundle)
+        }
+    }
 }

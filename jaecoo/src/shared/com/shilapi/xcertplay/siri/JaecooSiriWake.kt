@@ -41,8 +41,8 @@ object JaecooSiriWake {
                 }
             }
             if (!SiriPhraseModelStore.isReady(appCtx)) {
-                SiriPhraseModelStore.ensureDownloaded(appCtx) {
-                    onModelReady()
+                SiriPhraseModelStore.ensureDownloaded(appCtx) { ready ->
+                    if (ready) onModelReady()
                 }
             }
             startPreferredLocked()
@@ -72,8 +72,8 @@ object JaecooSiriWake {
                 }
             }
             if (!SiriPhraseModelStore.isReady(appCtx)) {
-                SiriPhraseModelStore.ensureDownloaded(appCtx) {
-                    onModelReady()
+                SiriPhraseModelStore.ensureDownloaded(appCtx) { ready ->
+                    if (ready) onModelReady()
                 }
             }
             if (!attached) return
@@ -117,8 +117,8 @@ object JaecooSiriWake {
             Log.i(TAG, "native packs ready")
             DesayEnhancedSiriNative.resetLoadState()
             if (!SiriPhraseModelStore.isReady(ctx)) {
-                SiriPhraseModelStore.ensureDownloaded(ctx) {
-                    onModelReady()
+                SiriPhraseModelStore.ensureDownloaded(ctx) { ready ->
+                    if (ready) onModelReady()
                 }
             }
             startPreferredLocked()

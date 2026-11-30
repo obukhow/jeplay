@@ -20,10 +20,10 @@ import com.desaysv.ivi.vdb.event.id.sms.VDValueKey
 /**
  * Jaecoo/Desay steering-wheel keys over VDB SMS.
  *
- * The voice button is not an Android [android.view.KeyEvent]: `com.desaysv.ivi.vds.sms` publishes
- * [VDEventSms.ID_SMS_KEY_EVENT] with `type` / `action`. The OEM CarPlay stack and other Desay clients
- * subscribe the same way. This listener mirrors that subscribe and forwards the VR short-click
- * to CarPlay Siri while a session is active.
+ * Keys are not Android [android.view.KeyEvent]s: `com.desaysv.ivi.vds.sms` publishes
+ * [VDEventSms.ID_SMS_KEY_EVENT] with `type` / `action`. This listener mirrors OEM subscribe and
+ * forwards VR → Siri, and during a CarPlay call media prev/next (or hangup/answer codes) →
+ * hang up / answer.
  *
  * VDB is fan-out — other subscribers (OEM CarPlay, iFlytek) still receive the same event.
  */
@@ -43,6 +43,9 @@ object DesaySmsKeys {
 
     private var app: Context? = null
     private var onVrRelease: (() -> Unit)? = null
+    private var onCallAnswer: (() -> Unit)? = null
+    private var onCallHangUp: (() -> Unit)? = null
+    private var callActive: (() -> Boolean)? = null
     private var binder: IBinder? = null
     private var binding = false
     private var subscribed = false
@@ -56,12 +59,21 @@ object DesaySmsKeys {
     }
 
     /** Binds and subscribes while CarPlay is active; safe to call repeatedly. */
-    fun start(context: Context, onVrRelease: () -> Unit) {
+    fun start(
+        context: Context,
+        onVrRelease: () -> Unit,
+        onCallAnswer: (() -> Unit)? = null,
+        onCallHangUp: (() -> Unit)? = null,
+        callActive: (() -> Boolean)? = null,
+    ) {
         synchronized(lock) {
             this.onVrRelease = onVrRelease
+            this.onCallAnswer = onCallAnswer
+            this.onCallHangUp = onCallHangUp
+            this.callActive = callActive
             app = context.applicationContext
             if (!available(context.applicationContext)) {
-                Log.i(TAG, "SMS VDB package missing; wheel VR key ignored")
+                Log.i(TAG, "SMS VDB package missing; wheel VR/call keys ignored")
                 return
             }
             ensureBoundLocked()
@@ -79,6 +91,9 @@ object DesaySmsKeys {
             subscribed = false
             notifyStub = null
             onVrRelease = null
+            onCallAnswer = null
+            onCallHangUp = null
+            callActive = null
             handler.removeCallbacksAndMessages(null)
             val ctx = app
             if (ctx != null && (binder != null || binding)) {
@@ -126,7 +141,17 @@ object DesaySmsKeys {
             true
         }.onFailure { Log.w(TAG, "subscribeCustomizedEvent failed", it) }.getOrDefault(false)
         subscribed = ok
-        if (ok) Log.i(TAG, "subscribed SMS key event types=[${VDValueKey.KEYCODE_VR}]")
+        if (ok) {
+            Log.i(
+                TAG,
+                "subscribed SMS key event types=[" +
+                    "${VDValueKey.KEYCODE_VR}," +
+                    "${VDValueKey.KEYCODE_MEDIA_NEXT}," +
+                    "${VDValueKey.KEYCODE_MEDIA_PREVIOUS}," +
+                    "${VDValueKey.KEYCODE_ANSWER_PHONE}," +
+                    "${VDValueKey.KEYCODE_HANGUP_PHONE}]",
+            )
+        }
     }
 
     private fun dispatch(event: VDEvent?) {
@@ -134,16 +159,51 @@ object DesaySmsKeys {
         val payload = event.payload ?: return
         val type = payload.getInt(VDKey.TYPE, Int.MIN_VALUE)
         val action = payload.getInt(VDKey.ACTION, Int.MIN_VALUE)
+        val vr: (() -> Unit)?
+        val answer: (() -> Unit)?
+        val hangUp: (() -> Unit)?
+        val active: (() -> Boolean)?
+        synchronized(lock) {
+            vr = onVrRelease
+            answer = onCallAnswer
+            hangUp = onCallHangUp
+            active = callActive
+        }
+        val inCall = active?.invoke() == true || BydNavigationOutputs.carPlayCall() != null
+        when (DesaySmsKeyPolicy.callKeyAction(type, action, inCall)) {
+            DesaySmsKeyPolicy.CallKeyAction.ANSWER -> {
+                Log.i(TAG, "call key type=$type action=$action → answer")
+                runCatching { answer?.invoke() }
+                    .onFailure { Log.w(TAG, "answer callback failed", it) }
+                return
+            }
+            DesaySmsKeyPolicy.CallKeyAction.HANG_UP -> {
+                Log.i(TAG, "call key type=$type action=$action → hang up")
+                runCatching { hangUp?.invoke() }
+                    .onFailure { Log.w(TAG, "hang-up callback failed", it) }
+                return
+            }
+            DesaySmsKeyPolicy.CallKeyAction.NONE -> Unit
+        }
         if (!DesaySmsKeyPolicy.opensSiri(type, action)) return
-        val callback = synchronized(lock) { onVrRelease } ?: return
+        if (vr == null) return
         Log.i(TAG, "VR release type=$type action=$action → Siri")
-        runCatching { callback() }
+        runCatching { vr() }
             .onFailure { Log.w(TAG, "Siri callback failed", it) }
     }
 
     private fun subscribeEvent(): VDEvent {
         val payload = Bundle()
-        payload.putIntArray(VDKey.TYPE, intArrayOf(VDValueKey.KEYCODE_VR))
+        payload.putIntArray(
+            VDKey.TYPE,
+            intArrayOf(
+                VDValueKey.KEYCODE_VR,
+                VDValueKey.KEYCODE_MEDIA_NEXT,
+                VDValueKey.KEYCODE_MEDIA_PREVIOUS,
+                VDValueKey.KEYCODE_ANSWER_PHONE,
+                VDValueKey.KEYCODE_HANGUP_PHONE,
+            ),
+        )
         return VDEvent(VDEventSms.ID_SMS_KEY_EVENT, payload).also { it.createTimeMillis() }
     }
 
