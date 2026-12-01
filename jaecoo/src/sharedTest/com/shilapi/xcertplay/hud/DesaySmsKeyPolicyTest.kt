@@ -28,35 +28,6 @@ class DesaySmsKeyPolicyTest {
     }
 
     @Test
-    fun circleLongPressTogglesClusterMapMode() {
-        assertTrue(
-            DesaySmsKeyPolicy.togglesClusterMapMode(
-                VDValueKey.KEYCODE_PLAY_OR_PAUSE,
-                VDValueAction.ACTION_LONG_PRESS,
-            ),
-        )
-        // LONG_RELEASE is the finger-up after the same hold — must not toggle again.
-        assertFalse(
-            DesaySmsKeyPolicy.togglesClusterMapMode(
-                VDValueKey.KEYCODE_PLAY_OR_PAUSE,
-                VDValueAction.ACTION_LONG_RELEASE,
-            ),
-        )
-        assertFalse(
-            DesaySmsKeyPolicy.togglesClusterMapMode(
-                VDValueKey.KEYCODE_PLAY_OR_PAUSE,
-                VDValueAction.ACTION_RELEASE,
-            ),
-        )
-        assertFalse(
-            DesaySmsKeyPolicy.togglesClusterMapMode(
-                VDValueKey.KEYCODE_VR,
-                VDValueAction.ACTION_LONG_PRESS,
-            ),
-        )
-    }
-
-    @Test
     fun callKeysIdlePass() {
         assertEquals(
             DesaySmsKeyPolicy.CallKeyAction.NONE,

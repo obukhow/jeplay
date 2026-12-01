@@ -7,6 +7,7 @@ import com.desaysv.ivi.vdb.event.id.carlan.bean.VDNaviDisplayArea
 import com.desaysv.ivi.vdb.event.id.carlan.bean.VDNaviDisplayCluster
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -14,7 +15,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import org.robolectric.shadows.ShadowLooper
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [29])
@@ -96,8 +96,6 @@ class JaecooClusterNaviPresenceTest {
         JaecooClusterNaviPresence.onAreaRequest(10)
         assertTrue(events.none { it.id == VDNaviDisplayArea.EVENT_ID })
 
-        ShadowLooper.runMainLooperOneTask()
-        // Delay may need idle + flush; run the scheduled answer explicitly.
         JaecooClusterNaviPresence.flushPendingAreaAnswerForTest()
 
         @Suppress("DEPRECATION")
@@ -108,49 +106,30 @@ class JaecooClusterNaviPresenceTest {
     }
 
     @Test
-    fun `circle map mode toggles well to full`() {
-        JaecooClusterNaviPresence.setClusterMapShown(true)
-        JaecooClusterNaviPresence.onMeterSlot(available = true, full = false)
-        events.clear()
-
-        JaecooClusterNaviPresence.onCircleMapMode()
-        JaecooClusterNaviPresence.flushPendingAreaAnswerForTest()
-
-        @Suppress("DEPRECATION")
-        val area = events.last { it.id == VDNaviDisplayArea.EVENT_ID }
-            .payload!!.getParcelable<VDNaviDisplayArea>(VDNaviDisplayArea.PAYLOAD_KEY)!!
-        assertEquals(JaecooClusterNaviPresence.AREA_FULL, area.naviDisplayArea)
+    fun `cabin lan json parse extracts RequestNaviAreaDisplay`() {
+        assertEquals(
+            10,
+            JaecooClusterNaviPresence.parseCabinLanNaviArea("""{"RequestNaviAreaDisplay":10}"""),
+        )
+        assertEquals(
+            9,
+            JaecooClusterNaviPresence.parseCabinLanNaviArea("""{"RequestNaviAreaDisplay": 9}"""),
+        )
+        assertNull(JaecooClusterNaviPresence.parseCabinLanNaviArea("""{"foo":1}"""))
+        assertNull(JaecooClusterNaviPresence.parseCabinLanNaviArea(null))
     }
 
     @Test
-    fun `circle map mode ignored when not allowed`() {
-        JaecooClusterNaviPresence.setClusterMapShown(true)
-        JaecooClusterNaviPresence.onMeterSlot(available = true, full = false)
-        events.clear()
-
-        JaecooClusterNaviPresence.onCircleMapMode(presentationIsWell = true, allowed = false)
-        JaecooClusterNaviPresence.flushPendingAreaAnswerForTest()
-
-        assertTrue(events.none { it.id == VDNaviDisplayArea.EVENT_ID })
-    }
-
-    @Test
-    fun `circle map mode prefers presentation slot over drifted lastArea`() {
+    fun `non map area codes are ignored`() {
         val layouts = mutableListOf<Int>()
-        JaecooClusterNaviPresence.setClusterMapShown(true)
-        JaecooClusterNaviPresence.onMeterSlot(available = true, full = true) // lastArea=10
         JaecooClusterNaviPresence.setAreaLayoutListener { layouts += it }
         events.clear()
 
-        // Visual well while CarLan still thinks full — toggle must go to FULL.
-        JaecooClusterNaviPresence.onCircleMapMode(presentationIsWell = true)
+        JaecooClusterNaviPresence.onAreaRequest(1)
         JaecooClusterNaviPresence.flushPendingAreaAnswerForTest()
 
-        @Suppress("DEPRECATION")
-        val area = events.last { it.id == VDNaviDisplayArea.EVENT_ID }
-            .payload!!.getParcelable<VDNaviDisplayArea>(VDNaviDisplayArea.PAYLOAD_KEY)!!
-        assertEquals(JaecooClusterNaviPresence.AREA_FULL, area.naviDisplayArea)
-        assertEquals(listOf(JaecooClusterNaviPresence.AREA_FULL), layouts)
+        assertTrue(layouts.isEmpty())
+        assertTrue(events.none { it.id == VDNaviDisplayArea.EVENT_ID })
     }
 
     @Test

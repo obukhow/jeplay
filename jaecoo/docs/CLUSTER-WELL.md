@@ -111,48 +111,37 @@ Retry every 3 s on failure; re-announce on meter slot; teardown →
 
 ### Circle WELL↔FULL (freeze without answer)
 
-Shipped **v0.2.21.72** (answer + layout) / **v0.2.21.73** (LONG_PRESS-only).
+Shipped path as of **v0.2.21.76**: echo the instrument’s requested area — do **not**
+invent WELL↔FULL from the wheel SMS key.
 
-Steering-wheel circle is Desay SMS `KEYCODE_PLAY_OR_PAUSE` (26) **long-press**.
-QNX asks via CabinLan `RequestNaviAreaDisplay` (9/10). CarLan `721705` often
-never reaches JePlay; without a `721699`/`721702` answer the meter freezes and
-never emits `desay.broadcast.map.meter.interaction`.
+Steering-wheel circle → QNX CabinLan `RequestNaviAreaDisplay` (9/10). CarLan
+`721705` often never reaches JePlay; without a `721699`/`721702` answer the
+meter freezes and never emits `desay.broadcast.map.meter.interaction`.
 
 Root cause of the freeze (live DesaySV, 2026-11-30): QNX waits on the area
 answer after CabinLan `RequestNaviAreaDisplay`. Force-stop
 `com.desaysv.meterinteraction` recovers a stuck meter. Enabling OEM TurboDog
 does **not** fix it.
 
-JePlay mitigations:
+JePlay mitigations (OEM-like):
 
-- Keep the 721705 subscription across HUD worker restarts (do not stop presence
-  when guidance clears — `JaecooHudBridge.clear` / `BydNavigationOutputs.endNow`
-  must not tear it down while the cluster map is still up).
-- On 721705 **or** circle long-press: wait ~400 ms (same as the local HUD
-  reference APK), answer area 9/10 (`721699` + `721702` + digital status 4),
-  and apply WELL/FULL via `JaecooClusterMeter.applyNaviArea` even if the meter
-  broadcast is missing.
-- Circle path: `DesaySmsKeys` → `DesaySmsKeyPolicy.togglesClusterMapMode` →
-  `JaecooClusterNaviPresence.onCircleMapMode` (toggles 9↔10) → delayed answer.
-- Circle SMS fires only on `ACTION_LONG_PRESS` (action=1). Ignoring
-  `ACTION_LONG_RELEASE` (action=4) — otherwise the same hold toggles FULL then
-  WELL ~1 s later when the finger lifts (seen on device: action=1 → area 10,
-  action=4 → area 9). Dedup window 1.5 s as a safety net.
-- Circle toggle only while JePlay’s map owns the **well or full** slot
-  (`allowsCircleMapToggle`). If another activity is in the well (`HIDDEN` /
-  no Presentation), ignore the key — do not publish area 10 and kick it out.
-  Local reference HUD APKs typically only answer `721705`, they do not invent
-  a circle toggle.
-- Short press on the circle stays media play/pause.
-- `JaecooClusterMeter` owns the area→Presentation listener. `Presence.stop()` must
-  **not** clear it — after a session recycle CarLan still answered 9/10 while the
-  map stayed shifted in the well (no `navi area=` / `content offset` logs).
-  Re-bind on meter `start` / `attach`. Toggle direction prefers
-  `showsWell()` over drifted `lastArea`.
+- Subscribe **CabinLan** `CABIN_LAN_MSG_COMMON` (**1114113**) via
+  `ServiceManager.getService(CabinLanService)` and parse JSON
+  `{"RequestNaviAreaDisplay":N}`.
+- Also subscribe CarLan **721705** when it arrives.
+- On either request: wait ~400 ms, answer the **requested** area (`721699` +
+  `721702` + digital status 4), apply WELL/FULL via
+  `JaecooClusterMeter.applyNaviArea` (area **11** → well). Ignore other codes
+  (e.g. `1`).
+- Keep the 721705 / CabinLan subscriptions across HUD worker restarts (do not
+  stop presence when guidance clears). `JaecooClusterMeter` owns the
+  area→Presentation listener — `Presence.stop()` must not clear it.
+- Do **not** toggle from Desay SMS circle (`KEYCODE_PLAY_OR_PAUSE`). That
+  invented FULL while another activity owned the well. Short press stays media
+  play/pause for other handlers; JePlay simply does not claim map mode on SMS.
 
-Wire-up: `CarPlayMediaKeys` passes `onCircleMapMode` into `DesaySmsKeys.start`
-while CarPlay is active. Install on Chery: `jaecoo/install-via-session.sh`
-(LocalInstall; plain `adb install` is blocked).
+Who may open FULL is decided by QNX (it only asks navi for 9/10 when appropriate).
+Install on Chery: `jaecoo/install-via-session.sh` (LocalInstall).
 
 CarLan vs Media publish rules: [`../README.md`](../README.md) (do not wrap CarLan
 in `InjectEventID`).
@@ -168,7 +157,7 @@ Conflicts to expect if both stay enabled:
 
 | Surface | Risk |
 |---------|------|
-| Circle / area answer | Low for the freeze path: JePlay’s SMS long-press is a backup when `721705` is missing; a peer that only answers `721705` usually sends the same 9/10. |
+| Circle / area answer | Low: both should echo the same CabinLan/721705 request. |
 | HUD arrows (`721701` / `721708` / `721698` / `721697`) | **High** — last publisher wins; arrows / distance can flicker or stick. |
 | Cluster map pixels | **High** — JePlay owns the CarPlay Presentation; a peer that also draws on display 2 will overlap or steal focus. |
 | SoftAP / wireless CarPlay | Possible fight for hotspot / OEM CarPlay packages (installer already disables stock Desay CarPlay). |
@@ -201,6 +190,6 @@ peer already owns `721705`.
 
 - [ ] First-run guess when panel is really FULL.
 - [ ] When area **11** is required vs **9**.
-- [ ] Optional CabinLan `1114113` subscribe if SMS circle path is insufficient.
+- [x] CabinLan `1114113` subscribe (echo area; no SMS invent-toggle) — v0.2.21.76.
 - [ ] Harden dual-HUD coexistence (or document “disable peer HUD”) if users keep
       another CarLan presence app installed alongside JePlay.

@@ -101,16 +101,9 @@ internal object CarPlayMediaKeys {
             callActive = {
                 com.shilapi.xcertplay.hud.BydNavigationOutputs.carPlayCall() != null
             },
-            onClusterMapMode = {
-                // JAECOO: circle long-press WELL↔FULL only while our map owns well/full.
-                // Skip when another activity is in the well (do not publish area 10).
-                val app = context.applicationContext
-                com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.onCircleMapMode(
-                    presentationIsWell = JaecooClusterMeter.showsWell(app),
-                    allowed = JaecooClusterMeter.allowsCircleMapToggle(app),
-                )
-            },
         )
+        // JAECOO: WELL↔FULL comes from CabinLan 1114113 / CarLan 721705
+        // (RequestNaviAreaDisplay) — not from inventing a toggle on SMS circle.
         // JAECOO: continuous Siri wake while CarPlay is attached (Vosk «привет сири»
         // when the model is ready; OEM Desay Enhanced Siri until then). Mic is
         // released inside the active engine before this runs; open Siri with the

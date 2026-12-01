@@ -22,14 +22,13 @@ import com.desaysv.ivi.vdb.event.id.carlan.bean.VDNaviDisplayCluster
  * Tell the Desay instrument that JePlay has a cluster map, so the meter stops showing
  * «карт нет».
  *
- * Protocol:
- * - Subscribe to [VDNaviAreaDisplay.EVENT_ID] (721705) from the instrument.
- * - Answer with [VDNaviDisplayCluster.EVENT_ID] (721699) + [VDNaviDisplayArea.EVENT_ID] (721702).
+ * Protocol (OEM-like — do not invent WELL↔FULL from the wheel SMS key):
+ * - Subscribe CarLan [VDNaviAreaDisplay.EVENT_ID] (721705) when it reaches the app.
+ * - Subscribe CabinLan `CABIN_LAN_MSG_COMMON` (1114113): circle → QNX JSON
+ *   `{"RequestNaviAreaDisplay":9|10}` (721705 often never arrives).
+ * - After ~400 ms answer with [VDNaviDisplayCluster] (721699) + [VDNaviDisplayArea] (721702)
+ *   echoing the **requested** area, then notify the host to apply WELL/FULL.
  * - Keep announcing while the cluster Presentation / stream 111 is up.
- * - On area request (721705, circle key, or CabinLan), delay ~400 ms then answer and notify
- *   the host so WELL↔FULL layout applies even when the meter broadcast never arrives.
- *
- * Not a package whitelist: TurboDog is not required.
  */
 object JaecooClusterNaviPresence {
     private const val TAG = "DiPlay-JaecooNavi"
@@ -41,10 +40,17 @@ object JaecooClusterNaviPresence {
     private const val TRANSACTION_UNSUBSCRIBE_CUSTOMIZED = 5
     private const val TRANSACTION_ON_NOTIFY = 1
 
+    /** CabinLan common message — QNX `RequestNaviAreaDisplay` JSON. */
+    const val CABIN_LAN_MSG_COMMON = 1114113
+    private const val CABIN_LAN_SERVICE = "com.desaysv.ivi.vds.cabinlan.service.CabinLanService"
+    private const val CABIN_CONTENT_KEY = "CabinLanMessageData_Content"
+
     /** Full-panel area when `map_status=1` and `map_area=1`. */
     const val AREA_FULL = 10
     /** Well / small-window area. */
     const val AREA_WELL = 9
+    /** Other well variant used by some HUD apps — treat as well for layout. */
+    const val AREA_WELL_ALT = 11
     /**
      * Digital status when navi is present but not actively guiding.
      * Guiding stays [VDNaviDigitalInfo.STATUS_GUIDING] from [DesayHudOutput].
@@ -53,6 +59,7 @@ object JaecooClusterNaviPresence {
 
     private val handler = Handler(Looper.getMainLooper())
     private val lock = Any()
+    private val cabinLanAreaRegex = Regex("\"RequestNaviAreaDisplay\"\\s*:\\s*(-?\\d+)")
 
     private var app: Context? = null
     private var client = DesayVdbClient()
@@ -60,6 +67,10 @@ object JaecooClusterNaviPresence {
     private var binding = false
     private var subscribed = false
     private var notifyStub: NotifyStub? = null
+    private var cabinBinder: IBinder? = null
+    private var cabinSubscribed = false
+    private var cabinNotifyStub: NotifyStub? = null
+    private var cabinDeath: IBinder.DeathRecipient? = null
     private var clusterMapShown = false
     private var announced = false
     private var lastArea: Int = AREA_WELL
@@ -76,7 +87,6 @@ object JaecooClusterNaviPresence {
             if (app == null) return@Runnable
             publishPresenceLocked(available = true, area = area, force = true)
         }
-        // Outside the lock: meter apply may call back into presence.
         val layout = onAreaLayout
         if (layout == null) {
             Log.w(TAG, "area=$area answered but no layout listener (Presentation not bound)")
@@ -95,6 +105,7 @@ object JaecooClusterNaviPresence {
             return
         }
         ensureBoundLocked()
+        ensureCabinLanLocked()
         // Proactive announce — the instrument often asks only once, and Desay may
         // already be in a map slot with no new 721705 after JePlay connects.
         publishPresenceLocked(available = true, area = lastArea, force = true)
@@ -103,8 +114,8 @@ object JaecooClusterNaviPresence {
     fun stop() = synchronized(lock) { stopLocked() }
 
     /**
-     * Host callback when the instrument asks for a navi area (circle / 721705).
-     * Receives CarLan area codes [AREA_FULL] / [AREA_WELL].
+     * Host callback when the instrument asks for a navi area (721705 / CabinLan).
+     * Receives CarLan area codes [AREA_FULL] / [AREA_WELL] / [AREA_WELL_ALT].
      */
     fun setAreaLayoutListener(listener: ((area: Int) -> Unit)?) = synchronized(lock) {
         onAreaLayout = listener
@@ -121,10 +132,22 @@ object JaecooClusterNaviPresence {
         val remote = binder
         val stub = notifyStub
         if (remote != null && stub != null && subscribed) {
-            runCatching { transactUnsubscribe(remote, subscribeEvent(), stub) }
+            runCatching { transactUnsubscribe(remote, carlanSubscribeEvent(), stub) }
         }
         subscribed = false
         notifyStub = null
+        val cabin = cabinBinder
+        val cabinStub = cabinNotifyStub
+        if (cabin != null && cabinStub != null && cabinSubscribed) {
+            runCatching { transactUnsubscribe(cabin, cabinSubscribeEvent(), cabinStub) }
+        }
+        cabinDeath?.let { recipient ->
+            runCatching { cabin?.unlinkToDeath(recipient, 0) }
+        }
+        cabinDeath = null
+        cabinSubscribed = false
+        cabinNotifyStub = null
+        cabinBinder = null
         handler.removeCallbacksAndMessages(null)
         val ctx = app
         if (ctx != null && (binder != null || binding)) {
@@ -135,8 +158,7 @@ object JaecooClusterNaviPresence {
         client.release()
         client = DesayVdbClient()
         app = null
-        // Keep onAreaLayout: JaecooClusterMeter owns it. Clearing here after a mid-session
-        // endNow/restart left circle answers publishing CarLan with no Presentation update.
+        // Keep onAreaLayout: JaecooClusterMeter owns it across presence restarts.
         Log.i(TAG, "cluster navi presence stopped")
     }
 
@@ -160,47 +182,18 @@ object JaecooClusterNaviPresence {
     }
 
     /**
-     * Steering-wheel circle (Desay SMS [com.desaysv.ivi.vdb.event.id.sms.VDValueKey.KEYCODE_PLAY_OR_PAUSE]
-     * long-press): QNX asks for the other slot via CabinLan, but CarLan 721705 often never
-     * reaches JePlay — answer the toggle locally so the meter does not hang.
-     *
-     * Only when [allowed]: CarPlay map currently owns the well or full slot. Otherwise another
-     * well activity would be kicked out by a spurious area-10 answer (local HUD reference APKs
-     * do not invent this toggle — they only answer 721705).
-     *
-     * Prefer the Presentation's remembered slot over [lastArea] when they disagree (CarLan can
-     * stay on 10 after a failed layout apply left the map visually in the well).
+     * Instrument asked for a navi area (CarLan 721705 or CabinLan JSON).
+     * Echo that area — do not invent a toggle from the wheel SMS key.
      */
-    fun onCircleMapMode(presentationIsWell: Boolean? = null, allowed: Boolean = true) {
-        if (!allowed) {
-            Log.i(TAG, "circle map mode ignored (CarPlay map not in well/full slot)")
+    fun onAreaRequest(requestArea: Int) {
+        if (!isHandledNaviArea(requestArea)) {
+            Log.i(TAG, "ignore RequestNaviAreaDisplay=$requestArea")
             return
         }
-        val (target, was) = synchronized(lock) {
-            if (!clusterMapShown && app == null) return
-            val previous = when (presentationIsWell) {
-                true -> AREA_WELL
-                false -> AREA_FULL
-                null -> lastArea
-            }
-            val next = if (previous == AREA_FULL) AREA_WELL else AREA_FULL
-            next to previous
-        }
-        Log.i(TAG, "circle map mode → area=$target (was $was)")
-        onAreaRequest(target)
-    }
-
-    /** Test / notify hook for a raw instrument area code. */
-    fun onAreaRequest(requestArea: Int) {
-        val area = when {
-            requestArea > 0 -> requestArea
-            lastArea > 0 -> lastArea
-            else -> AREA_WELL
-        }
-        Log.i(TAG, "RequestNaviAreaDisplay=$requestArea → schedule area=$area in ${AREA_ANSWER_DELAY_MS}ms")
+        Log.i(TAG, "RequestNaviAreaDisplay=$requestArea → schedule area=$requestArea in ${AREA_ANSWER_DELAY_MS}ms")
         synchronized(lock) {
-            pendingArea = area
-            lastArea = area
+            pendingArea = requestArea
+            lastArea = if (requestArea == AREA_WELL_ALT) AREA_WELL else requestArea
         }
         handler.removeCallbacks(answerArea)
         handler.postDelayed(answerArea, AREA_ANSWER_DELAY_MS)
@@ -216,7 +209,7 @@ object JaecooClusterNaviPresence {
         lastArea = AREA_WELL
         lastAvailable = false
         pendingArea = null
-        onAreaLayout = null // tests own the listener
+        onAreaLayout = null
         if (appContext != null) {
             client.initialize(appContext)
             publishPresenceLocked(available = true, area = AREA_WELL, force = true)
@@ -228,6 +221,16 @@ object JaecooClusterNaviPresence {
         handler.removeCallbacks(answerArea)
         answerArea.run()
     }
+
+    /** Parse CabinLan `CABIN_LAN_MSG_COMMON` JSON content for the area request. */
+    fun parseCabinLanNaviArea(content: String?): Int? {
+        if (content.isNullOrBlank()) return null
+        val match = cabinLanAreaRegex.find(content) ?: return null
+        return match.groupValues[1].toIntOrNull()
+    }
+
+    fun isHandledNaviArea(area: Int): Boolean =
+        area == AREA_FULL || area == AREA_WELL || area == AREA_WELL_ALT
 
     private fun publishPresenceLocked(available: Boolean, area: Int, force: Boolean) {
         if (!force && lastAvailable == available && lastArea == area && announced == available) return
@@ -248,8 +251,6 @@ object JaecooClusterNaviPresence {
             displayArea.setNaviDisplayArea(area)
             displayArea.setNaviDisplayAreaResult("true")
             areaOk = client.publish(VDNaviDisplayArea.createEvent(displayArea))
-            // Presence without active turn-by-turn: status 4 so the meter
-            // does not stay on «карт нет». Guiding (3) still comes from DesayHudOutput.
             val digital = VDNaviDigitalInfo()
             digital.setNaviStatus(STATUS_AVAILABLE)
             client.publish(VDNaviDigitalInfo.createEvent(digital))
@@ -294,34 +295,106 @@ object JaecooClusterNaviPresence {
         }
     }
 
+    private fun ensureCabinLanLocked() {
+        if (cabinBinder != null) {
+            ensureCabinSubscribedLocked()
+            return
+        }
+        val remote = serviceManagerBinder(CABIN_LAN_SERVICE)
+        if (remote == null) {
+            Log.w(TAG, "CabinLan ServiceManager binder missing; will retry")
+            handler.postDelayed({
+                synchronized(lock) {
+                    if (app != null && cabinBinder == null) ensureCabinLanLocked()
+                }
+            }, RETRY_MILLIS)
+            return
+        }
+        val recipient = IBinder.DeathRecipient {
+            synchronized(lock) {
+                cabinBinder = null
+                cabinSubscribed = false
+                cabinNotifyStub = null
+                cabinDeath = null
+                Log.w(TAG, "CabinLan VDB died")
+            }
+            handler.postDelayed({
+                synchronized(lock) {
+                    if (app != null) ensureCabinLanLocked()
+                }
+            }, RETRY_MILLIS)
+        }
+        val linked = runCatching {
+            remote.linkToDeath(recipient, 0)
+            true
+        }.getOrDefault(false)
+        cabinBinder = remote
+        cabinDeath = if (linked) recipient else null
+        Log.i(TAG, "CabinLan VDB connected via ServiceManager")
+        ensureCabinSubscribedLocked()
+    }
+
     private fun ensureSubscribedLocked() {
         val remote = binder ?: return
         if (subscribed) return
-        val stub = NotifyStub { event -> dispatch(event) }
+        val stub = NotifyStub { event -> dispatchCarLan(event) }
         notifyStub = stub
         val ok = runCatching {
-            transactSubscribe(remote, subscribeEvent(), stub)
+            transactSubscribe(remote, carlanSubscribeEvent(), stub)
             true
         }.onFailure { Log.w(TAG, "subscribe 721705 failed", it) }.getOrDefault(false)
         subscribed = ok
         if (ok) Log.i(TAG, "subscribed NAVIGATION_AREA_DISPLAY_REQUEST (721705)")
     }
 
-    private fun dispatch(event: VDEvent?) {
+    private fun ensureCabinSubscribedLocked() {
+        val remote = cabinBinder ?: return
+        if (cabinSubscribed) return
+        val stub = NotifyStub { event -> dispatchCabinLan(event) }
+        cabinNotifyStub = stub
+        val ok = runCatching {
+            transactSubscribe(remote, cabinSubscribeEvent(), stub)
+            true
+        }.onFailure { Log.w(TAG, "subscribe CabinLan 1114113 failed", it) }.getOrDefault(false)
+        cabinSubscribed = ok
+        if (ok) Log.i(TAG, "subscribed CabinLan CABIN_LAN_MSG_COMMON (1114113)")
+    }
+
+    private fun dispatchCarLan(event: VDEvent?) {
         if (event == null || event.id != VDNaviAreaDisplay.EVENT_ID) return
         val value = VDNaviAreaDisplay.getValue(event) ?: return
         Log.i(TAG, "721705 RequestNaviAreaDisplay=${value.requestNaviAreaDisplay}")
         onAreaRequest(value.requestNaviAreaDisplay)
     }
 
-    private fun subscribeEvent(): VDEvent =
+    private fun dispatchCabinLan(event: VDEvent?) {
+        if (event == null || event.id != CABIN_LAN_MSG_COMMON) return
+        val content = event.payload?.getString(CABIN_CONTENT_KEY)
+        val area = parseCabinLanNaviArea(content)
+        Log.i(TAG, "CabinLan 1114113 content=$content → area=$area")
+        if (area != null) onAreaRequest(area)
+    }
+
+    private fun carlanSubscribeEvent(): VDEvent =
         VDEvent(VDNaviAreaDisplay.EVENT_ID, Bundle()).also { it.createTimeMillis() }
+
+    private fun cabinSubscribeEvent(): VDEvent =
+        VDEvent(CABIN_LAN_MSG_COMMON, Bundle()).also { it.createTimeMillis() }
 
     private fun packagePresent(context: Context): Boolean = try {
         context.packageManager.getPackageInfo(DesayVdbClient.CARLAN_PACKAGE, 0)
         true
     } catch (_: PackageManager.NameNotFoundException) {
         false
+    }
+
+    private fun serviceManagerBinder(name: String): IBinder? = try {
+        val clazz = Class.forName("android.os.ServiceManager")
+        val method = clazz.getMethod("getService", String::class.java)
+        method.invoke(null, name) as? IBinder
+    } catch (e: Exception) {
+        Log.w(TAG, "ServiceManager.getService($name) failed: ${e.message}")
+        null
     }
 
     private val connection = object : ServiceConnection {
