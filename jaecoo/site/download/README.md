@@ -5,8 +5,8 @@ Publish release APKs here using the name from `../version.txt`:
 ```text
 ../version.txt          →  0.2.21.76
 JePlay-0.2.21.76.apk     →  this folder
-wifi-version.txt        →  0.1.1
-JePlay-WifiManager-0.1.1.apk
+wifi-version.txt        →  0.1.2
+JePlay-WifiManager-0.1.2.apk
 ```
 
 The install page fetches `version.txt`, then downloads `JePlay-<version>.apk` from this directory.
