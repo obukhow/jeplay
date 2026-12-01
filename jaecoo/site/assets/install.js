@@ -19,6 +19,10 @@ const APCONFIG_READ_HEADER = "DIPLAY_HOTSPOT_APCONFIG_READ_V1|";
 const HOTSPOT_HELPER_CLASS = "com.shilapi.xcertplay.network.CarHotspotStartMain";
 const CREDENTIAL_STORE_NAME = "jeplay-webadb";
 
+/** Companion Wi‑Fi Manager (published next to JePlay APKs). */
+const WIFI_PACKAGE_ID = "com.obukhow.jaecoo.wifimanager";
+const WIFI_VERSION_URL = new URL("../download/wifi-version.txt", import.meta.url).href;
+
 /** OEM packages toggled from the Utilities popup / post-install. */
 const OEM_CARPLAY_PKG = "com.desaysv.vehicle.carplayapp";
 const DRIVELABS_NAVI_PKG = "ru.yandex.yandexnavi.auto";
@@ -51,6 +55,15 @@ const APPOPS = [
   "SCHEDULE_EXACT_ALARM",
   "ACCESS_NOTIFICATIONS",
 ];
+
+const WIFI_RUNTIME_GRANTS = [
+  "android.permission.ACCESS_FINE_LOCATION",
+  "android.permission.ACCESS_COARSE_LOCATION",
+  "android.permission.WRITE_SECURE_SETTINGS",
+  "android.permission.WRITE_SETTINGS",
+];
+
+const WIFI_APPOPS = ["WRITE_SETTINGS"];
 
 const $ = (id) => document.getElementById(id);
 
@@ -154,6 +167,19 @@ const STRINGS = {
     utilDisablingTurbodog: "Отключаю TurboDog ({id})…",
     utilTurbodogDisabled: "TurboDog отключён",
     utilTurbodogSkip: "TurboDog ({id}) не найден или уже выключен — пропускаю",
+    utilInstallWifi: "Установить Wi‑Fi Manager",
+    utilUninstallWifi: "Удалить Wi‑Fi Manager",
+    utilWifiInstalling: "Ставлю Wi‑Fi Manager {version}…",
+    utilWifiInstalled: "Wi‑Fi Manager {version} установлен",
+    utilWifiUninstalling: "Удаляю Wi‑Fi Manager…",
+    utilWifiUninstalled: "Wi‑Fi Manager удалён",
+    utilWifiGranting: "Выдаю права Wi‑Fi Manager…",
+    utilWifiFail: "Wi‑Fi Manager: {error}",
+    utilWifiSkip: "Wi‑Fi Manager не установлен — пропускаю удаление",
+    wifiInstalling: "Ставлю Wi‑Fi Manager {version}…",
+    wifiInstalled: "Wi‑Fi Manager {version} установлен",
+    wifiFail: "Wi‑Fi Manager не установился: {error}",
+    wifiUpdating: "Wi‑Fi Manager уже есть — обновляю через удаление…",
     utilPkgMissing: "Пакет {id} на ГУ не найден",
     utilPkgEnabled: "{label}: включён",
     utilPkgDisabled: "{label}: выключен",
@@ -279,6 +305,19 @@ const STRINGS = {
     utilDisablingTurbodog: "Disabling TurboDog ({id})…",
     utilTurbodogDisabled: "TurboDog disabled",
     utilTurbodogSkip: "TurboDog ({id}) not found or already disabled — skipped",
+    utilInstallWifi: "Install Wi‑Fi Manager",
+    utilUninstallWifi: "Uninstall Wi‑Fi Manager",
+    utilWifiInstalling: "Installing Wi‑Fi Manager {version}…",
+    utilWifiInstalled: "Wi‑Fi Manager {version} installed",
+    utilWifiUninstalling: "Uninstalling Wi‑Fi Manager…",
+    utilWifiUninstalled: "Wi‑Fi Manager uninstalled",
+    utilWifiGranting: "Granting Wi‑Fi Manager permissions…",
+    utilWifiFail: "Wi‑Fi Manager: {error}",
+    utilWifiSkip: "Wi‑Fi Manager is not installed — skip uninstall",
+    wifiInstalling: "Installing Wi‑Fi Manager {version}…",
+    wifiInstalled: "Wi‑Fi Manager {version} installed",
+    wifiFail: "Wi‑Fi Manager install failed: {error}",
+    wifiUpdating: "Wi‑Fi Manager already present — updating via uninstall…",
     utilPkgMissing: "Package {id} not found on the head unit",
     utilPkgEnabled: "{label}: enabled",
     utilPkgDisabled: "{label}: disabled",
@@ -347,6 +386,7 @@ const utilCarplayBtn = $("util-carplay-btn");
 const utilDrivelabsBtn = $("util-drivelabs-btn");
 const utilMapsBtn = $("util-maps-btn");
 const utilTurbodogBtn = $("util-turbodog-btn");
+const utilWifiBtn = $("util-wifi-btn");
 const utilHotspotBtn = $("util-hotspot-btn");
 const utilDiagBtn = $("util-diag-btn");
 const utilDiagPanel = $("util-diag-panel");
@@ -846,8 +886,11 @@ async function pushBuffer(buffer, remotePath) {
 /**
  * Chery/Jaecoo block shell `pm install` with "Restriction prevents installing".
  * Install via PackageInstaller.Session through a tiny LocalInstall helper (app_process).
+ * @param {Uint8Array} buffer
+ * @param {{ packageId?: string | null }} [opts] When packageId is set, LocalInstall
+ *   ALREADY_EXISTS triggers uninstall + one retry (needed for companion APK updates).
  */
-async function pushAndInstall(buffer) {
+async function pushAndInstall(buffer, { packageId = null } = {}) {
   let helper;
   try {
     helper = await fetchBinary(HELPER_URL, "localinstall.apk");
@@ -858,6 +901,24 @@ async function pushAndInstall(buffer) {
     throw error;
   }
 
+  const cleanup = () => shell(`rm -f "${REMOTE_TARGET}" "${REMOTE_HELPER}"`).catch(() => "");
+
+  /** @returns {Promise<{ output: string, status: number | null, message: string, exception: string, statusMatch: RegExpMatchArray | null }>} */
+  async function runLocalInstall() {
+    const output = await shell(
+      `CLASSPATH=${REMOTE_HELPER} /system/bin/app_process /system/bin LocalInstall ${REMOTE_TARGET} 120 2>&1 || true`,
+    );
+    log(output.trim() || t("emptyLocalInstall"));
+    const statusMatch = output.match(/LOCALINSTALL_STATUS=(-?\d+)/);
+    return {
+      output,
+      statusMatch,
+      status: statusMatch ? Number(statusMatch[1]) : null,
+      message: output.match(/LOCALINSTALL_MESSAGE=(.*)/)?.[1]?.trim() || "",
+      exception: output.match(/LOCALINSTALL_EXCEPTION=(.*)/)?.[1]?.trim() || "",
+    };
+  }
+
   await pushBuffer(buffer, REMOTE_TARGET);
   await pushBuffer(helper, REMOTE_HELPER);
 
@@ -866,7 +927,7 @@ async function pushAndInstall(buffer) {
   log(output.trim() || t("emptyPmInstall"), "dim");
 
   if (/Success/i.test(output)) {
-    await shell(`rm -f "${REMOTE_TARGET}" "${REMOTE_HELPER}"`).catch(() => "");
+    await cleanup();
     return;
   }
 
@@ -876,34 +937,46 @@ async function pushAndInstall(buffer) {
     log(t("pmFailedTrySession"), "dim");
   }
 
-  output = await shell(
-    `CLASSPATH=${REMOTE_HELPER} /system/bin/app_process /system/bin LocalInstall ${REMOTE_TARGET} 120 2>&1 || true`,
-  );
-  log(output.trim() || t("emptyLocalInstall"));
-
-  const statusMatch = output.match(/LOCALINSTALL_STATUS=(-?\d+)/);
-  const status = statusMatch ? Number(statusMatch[1]) : null;
-  const message = output.match(/LOCALINSTALL_MESSAGE=(.*)/)?.[1]?.trim() || "";
-  const exception = output.match(/LOCALINSTALL_EXCEPTION=(.*)/)?.[1]?.trim() || "";
-
-  await shell(`rm -f "${REMOTE_TARGET}" "${REMOTE_HELPER}"`).catch(() => "");
-
+  let result = await runLocalInstall();
   // PackageInstaller.STATUS_SUCCESS == 0
-  if (status === 0) return;
+  if (result.status === 0) {
+    await cleanup();
+    return;
+  }
 
-  if (status === 1 && /PENDING_USER_ACTION/i.test(output + message)) {
-    throw new Error(
-      "На экране автомобиля нужно подтвердить установку (диалог Install). Подтвердите и повторите.",
-    );
+  const alreadyExists =
+    Boolean(packageId) &&
+    (/ALREADY_EXISTS|INSTALL_FAILED_ALREADY_EXISTS/i.test(
+      `${result.output}\n${result.message}\n${result.exception}`,
+    ) ||
+      result.status === -6);
+
+  if (alreadyExists) {
+    log(t("wifiUpdating"), "dim");
+    await shell(`pm uninstall --user 0 ${packageId} 2>&1 || true`);
+    await shell(`pm uninstall ${packageId} 2>&1 || true`);
+    await pushBuffer(buffer, REMOTE_TARGET);
+    await pushBuffer(helper, REMOTE_HELPER);
+    result = await runLocalInstall();
+    if (result.status === 0) {
+      await cleanup();
+      return;
+    }
+  }
+
+  await cleanup();
+
+  if (result.status === 1 && /PENDING_USER_ACTION/i.test(result.output + result.message)) {
+    throw new Error(t("confirmOnCar"));
   }
 
   throw new Error(
     [
-      "Установка не удалась (Restriction / PackageInstaller).",
-      status != null ? `status=${status}` : null,
-      message || null,
-      exception || null,
-      !statusMatch ? output.trim().slice(0, 500) : null,
+      t("installFailed"),
+      result.status != null ? `status=${result.status}` : null,
+      result.message || null,
+      result.exception || null,
+      !result.statusMatch ? result.output.trim().slice(0, 500) : null,
     ]
       .filter(Boolean)
       .join("\n"),
@@ -949,6 +1022,85 @@ async function grantPermissions() {
     const out = await shell(`appops set ${PACKAGE_ID} ${op} allow 2>&1 || true`);
     const trimmed = out.trim();
     log(`  ${op}: ${trimmed || "ok"}`, "dim");
+  }
+}
+
+async function fetchWifiManagerRelease() {
+  log(t("readingVersion", { url: WIFI_VERSION_URL }), "dim");
+  const versionText = new TextDecoder().decode(await fetchBinary(WIFI_VERSION_URL, "wifi-version.txt"));
+  const version = normalizeVersion(versionText);
+  if (!version) throw new Error(t("badVersion"));
+
+  const apkName = `JePlay-WifiManager-${version}.apk`;
+  const apkUrl = new URL(apkName, DOWNLOAD_BASE).href;
+  log(t("downloading", { url: apkUrl }), "dim");
+  const buffer = await fetchBinary(apkUrl, `APK (${apkName})`);
+  if (buffer.byteLength < 1024) throw new Error(t("apkTooSmall"));
+  log(t("apkSize", { name: apkName, mb: (buffer.byteLength / (1024 * 1024)).toFixed(2) }));
+  return { version, apkName, buffer };
+}
+
+/** @param {(line: string, kind?: string) => void} [logger] */
+async function grantWifiPermissions(logger = log) {
+  logger(t("utilWifiGranting"), "dim");
+  for (const permission of WIFI_RUNTIME_GRANTS) {
+    const out = await shell(`pm grant ${WIFI_PACKAGE_ID} ${permission} 2>&1 || true`);
+    const trimmed = out.trim();
+    if (trimmed && !/Success|already/i.test(trimmed)) {
+      logger(`  ${permission}: ${trimmed}`, "dim");
+    } else {
+      logger(`  ${permission}: ok`, "dim");
+    }
+  }
+  for (const op of WIFI_APPOPS) {
+    const out = await shell(`appops set ${WIFI_PACKAGE_ID} ${op} allow 2>&1 || true`);
+    logger(`  appops ${op}: ${out.trim() || "ok"}`, "dim");
+    await shell(`cmd appops set ${WIFI_PACKAGE_ID} ${op} allow 2>&1 || true`);
+  }
+}
+
+/**
+ * Download + install companion Wi‑Fi Manager and grant location / settings rights.
+ * @param {{ logger?: (line: string, kind?: string) => void }} [opts]
+ */
+async function installWifiManager({ logger = log } = {}) {
+  const { version, buffer } = await fetchWifiManagerRelease();
+  logger(t("wifiInstalling", { version }), "dim");
+  await pushAndInstall(buffer, { packageId: WIFI_PACKAGE_ID });
+  const check = await shell(`pm path ${WIFI_PACKAGE_ID} 2>&1 || true`);
+  if (!/package:/i.test(check)) {
+    throw new Error(t("packageMissing"));
+  }
+  await grantWifiPermissions(logger);
+  logger(t("wifiInstalled", { version }), "ok");
+  return version;
+}
+
+async function uninstallWifiManager({ logger = log } = {}) {
+  if (!(await packagePresent(WIFI_PACKAGE_ID))) {
+    logger(t("utilWifiSkip"), "dim");
+    return false;
+  }
+  logger(t("utilWifiUninstalling"), "dim");
+  let out = await shell(`pm uninstall --user 0 ${WIFI_PACKAGE_ID} 2>&1 || true`);
+  if (out.trim()) logger(out.trim(), "dim");
+  if (await packagePresent(WIFI_PACKAGE_ID)) {
+    out = await shell(`pm uninstall ${WIFI_PACKAGE_ID} 2>&1 || true`);
+    if (out.trim()) logger(out.trim(), "dim");
+  }
+  if (await packagePresent(WIFI_PACKAGE_ID)) {
+    throw new Error(t("stillInstalled"));
+  }
+  logger(t("utilWifiUninstalled"), "ok");
+  return true;
+}
+
+/** Best-effort companion install after JePlay — never fails the main install. */
+async function installWifiManagerAfterJeplay() {
+  try {
+    await installWifiManager({ logger: log });
+  } catch (error) {
+    log(t("wifiFail", { error: String(error?.message || error) }), "err");
   }
 }
 
@@ -1122,13 +1274,26 @@ function paintToggleButton(button, state, labels) {
   }
 }
 
+function paintWifiUtilityButton(installed) {
+  if (!utilWifiBtn) return;
+  utilWifiBtn.disabled = false;
+  if (installed) {
+    utilWifiBtn.textContent = t("utilUninstallWifi");
+    utilWifiBtn.dataset.action = "uninstall";
+  } else {
+    utilWifiBtn.textContent = t("utilInstallWifi");
+    utilWifiBtn.dataset.action = "install";
+  }
+}
+
 async function refreshUtilityButtons() {
   if (!adb) return;
-  const [carplay, drivelabs, turbodog, mapsId] = await Promise.all([
+  const [carplay, drivelabs, turbodog, mapsId, wifiInstalled] = await Promise.all([
     packageState(OEM_CARPLAY_PKG),
     packageState(DRIVELABS_NAVI_PKG),
     packageState(TURBODOG_PKG),
     resolveMapsPackage(),
+    packagePresent(WIFI_PACKAGE_ID),
   ]);
   paintToggleButton(utilCarplayBtn, carplay, {
     enableLabel: t("utilEnableCarplay"),
@@ -1145,6 +1310,7 @@ async function refreshUtilityButtons() {
     disableLabel: t("utilDisableTurbodog"),
     missingId: TURBODOG_PKG,
   });
+  paintWifiUtilityButton(wifiInstalled);
   if (!mapsId) {
     paintToggleButton(utilMapsBtn, "missing", {
       enableLabel: t("utilEnableMaps"),
@@ -1597,6 +1763,7 @@ async function installLatest({ uninstallFirst = false } = {}) {
 
   await disableOemCarplayAfterInstall();
   await disableTurbodogAfterInstall();
+  await installWifiManagerAfterJeplay();
 
   setStatus(t("done"), "ok");
   const softApHint = softAp
@@ -1729,6 +1896,27 @@ utilTurbodogBtn?.addEventListener("click", async () => {
   } finally {
     busy = false;
     setConnectedUi(true);
+  }
+});
+
+utilWifiBtn?.addEventListener("click", async () => {
+  if (!adb || busy) return;
+  const action = utilWifiBtn.dataset.action;
+  busy = true;
+  utilWifiBtn.disabled = true;
+  try {
+    if (action === "uninstall") {
+      await uninstallWifiManager({ logger: utilLog });
+    } else {
+      const version = await installWifiManager({ logger: utilLog });
+      utilLog(t("utilWifiInstalled", { version }), "ok");
+    }
+  } catch (error) {
+    utilLog(t("utilWifiFail", { error: String(error?.message || error) }), "err");
+  } finally {
+    busy = false;
+    setConnectedUi(true);
+    await refreshUtilityButtons().catch(() => {});
   }
 });
 
