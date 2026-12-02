@@ -1,1 +1,1 @@
-2fadd6c0bbd42626208dd229a8e25420973fc86bfdf5ff373e2d0de40bc9b7e8  JePlay-WifiManager-0.1.5.apk
+ec56383d660182670889404bb705cd62e0d0da410ee29ffebedc53d09455bcb7  JePlay-WifiManager-0.1.6.apk
