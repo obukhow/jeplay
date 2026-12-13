@@ -4629,6 +4629,8 @@ var HOTSPOT_HELPER_CLASS = "com.shilapi.xcertplay.network.CarHotspotStartMain";
 var CREDENTIAL_STORE_NAME = "jeplay-webadb";
 var WIFI_PACKAGE_ID = "com.obukhow.jaecoo.wifimanager";
 var WIFI_VERSION_URL = new URL("../download/wifi-version.txt", import.meta.url).href;
+var AUTO_PACKAGE_ID = "com.obukhow.jaecoo.automatizator";
+var AUTO_VERSION_URL = new URL("../download/auto-version.txt", import.meta.url).href;
 var OEM_CARPLAY_PKG = "com.desaysv.vehicle.carplayapp";
 var DRIVELABS_NAVI_PKG = "ru.yandex.yandexnavi.auto";
 var YANDEX_MAPS_PKGS = ["ru.yandex.yandexmaps", "ru.yandex.yandexmaps.app"];
@@ -4774,6 +4776,20 @@ var STRINGS = {
     wifiInstalled: "Wi\u2011Fi Manager {version} \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D",
     wifiFail: "Wi\u2011Fi Manager \u043D\u0435 \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u043B\u0441\u044F: {error}",
     wifiUpdating: "Wi\u2011Fi Manager \u0443\u0436\u0435 \u0435\u0441\u0442\u044C \u2014 \u043E\u0431\u043D\u043E\u0432\u043B\u044F\u044E \u0447\u0435\u0440\u0435\u0437 \u0443\u0434\u0430\u043B\u0435\u043D\u0438\u0435\u2026",
+    packageUpdating: "\u0423\u0436\u0435 \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D\u043E \u2014 \u043E\u0431\u043D\u043E\u0432\u043B\u044F\u044E \u0447\u0435\u0440\u0435\u0437 \u0443\u0434\u0430\u043B\u0435\u043D\u0438\u0435\u2026",
+    utilInstallAuto: "\u0423\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u044C \u0410\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0437\u0430\u0442\u043E\u0440",
+    utilUninstallAuto: "\u0423\u0434\u0430\u043B\u0438\u0442\u044C \u0410\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0437\u0430\u0442\u043E\u0440",
+    utilAutoInstalling: "\u0421\u0442\u0430\u0432\u043B\u044E \u0410\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0437\u0430\u0442\u043E\u0440 {version}\u2026",
+    utilAutoInstalled: "\u0410\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0437\u0430\u0442\u043E\u0440 {version} \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D",
+    utilAutoUninstalling: "\u0423\u0434\u0430\u043B\u044F\u044E \u0410\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0437\u0430\u0442\u043E\u0440\u2026",
+    utilAutoUninstalled: "\u0410\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0437\u0430\u0442\u043E\u0440 \u0443\u0434\u0430\u043B\u0451\u043D",
+    utilAutoGranting: "\u0412\u044B\u0434\u0430\u044E \u043F\u0440\u0430\u0432\u0430 \u0410\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0437\u0430\u0442\u043E\u0440\u0430\u2026",
+    utilAutoBackground: "\u0412\u043A\u043B\u044E\u0447\u0430\u044E \u0440\u0430\u0431\u043E\u0442\u0443 \u0410\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0437\u0430\u0442\u043E\u0440\u0430 \u0432 \u0444\u043E\u043D\u0435\u2026",
+    utilAutoFail: "\u0410\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0437\u0430\u0442\u043E\u0440: {error}",
+    utilAutoSkip: "\u0410\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0437\u0430\u0442\u043E\u0440 \u043D\u0435 \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D \u2014 \u043F\u0440\u043E\u043F\u0443\u0441\u043A\u0430\u044E \u0443\u0434\u0430\u043B\u0435\u043D\u0438\u0435",
+    autoInstalling: "\u0421\u0442\u0430\u0432\u043B\u044E \u0410\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0437\u0430\u0442\u043E\u0440 {version}\u2026",
+    autoInstalled: "\u0410\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0437\u0430\u0442\u043E\u0440 {version} \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D",
+    autoFail: "\u0410\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0437\u0430\u0442\u043E\u0440 \u043D\u0435 \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u043B\u0441\u044F: {error}",
     utilPkgMissing: "\u041F\u0430\u043A\u0435\u0442 {id} \u043D\u0430 \u0413\u0423 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D",
     utilPkgEnabled: "{label}: \u0432\u043A\u043B\u044E\u0447\u0451\u043D",
     utilPkgDisabled: "{label}: \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D",
@@ -4912,6 +4928,20 @@ var STRINGS = {
     wifiInstalled: "Wi\u2011Fi Manager {version} installed",
     wifiFail: "Wi\u2011Fi Manager install failed: {error}",
     wifiUpdating: "Wi\u2011Fi Manager already present \u2014 updating via uninstall\u2026",
+    packageUpdating: "Already installed \u2014 updating via uninstall\u2026",
+    utilInstallAuto: "Install Automatizator",
+    utilUninstallAuto: "Uninstall Automatizator",
+    utilAutoInstalling: "Installing Automatizator {version}\u2026",
+    utilAutoInstalled: "Automatizator {version} installed",
+    utilAutoUninstalling: "Uninstalling Automatizator\u2026",
+    utilAutoUninstalled: "Automatizator uninstalled",
+    utilAutoGranting: "Granting Automatizator permissions\u2026",
+    utilAutoBackground: "Letting Automatizator run in the background\u2026",
+    utilAutoFail: "Automatizator: {error}",
+    utilAutoSkip: "Automatizator is not installed \u2014 skip uninstall",
+    autoInstalling: "Installing Automatizator {version}\u2026",
+    autoInstalled: "Automatizator {version} installed",
+    autoFail: "Automatizator install failed: {error}",
     utilPkgMissing: "Package {id} not found on the head unit",
     utilPkgEnabled: "{label}: enabled",
     utilPkgDisabled: "{label}: disabled",
@@ -4977,6 +5007,7 @@ var utilDrivelabsBtn = $("util-drivelabs-btn");
 var utilMapsBtn = $("util-maps-btn");
 var utilTurbodogBtn = $("util-turbodog-btn");
 var utilWifiBtn = $("util-wifi-btn");
+var utilAutoBtn = $("util-auto-btn");
 var utilHotspotBtn = $("util-hotspot-btn");
 var utilDiagBtn = $("util-diag-btn");
 var utilDiagPanel = $("util-diag-panel");
@@ -5473,9 +5504,10 @@ ${result.message}
 ${result.exception}`
   ) || result.status === -6);
   if (alreadyExists) {
-    log(t("wifiUpdating"), "dim");
-    await shell(`pm uninstall --user 0 ${packageId} 2>&1 || true`);
-    await shell(`pm uninstall ${packageId} 2>&1 || true`);
+    log(t("packageUpdating"), "dim");
+    const keepData = packageId === AUTO_PACKAGE_ID ? " -k" : "";
+    await shell(`pm uninstall${keepData} --user 0 ${packageId} 2>&1 || true`);
+    await shell(`pm uninstall${keepData} ${packageId} 2>&1 || true`);
     await pushBuffer(buffer2, REMOTE_TARGET);
     await pushBuffer(helper, REMOTE_HELPER);
     result = await runLocalInstall();
@@ -5590,6 +5622,82 @@ async function uninstallWifiManager({ logger = log } = {}) {
     throw new Error(t("stillInstalled"));
   }
   logger(t("utilWifiUninstalled"), "ok");
+  return true;
+}
+var AUTO_RUNTIME_GRANTS = [
+  "android.permission.BLUETOOTH_CONNECT",
+  "android.permission.BLUETOOTH",
+  "android.permission.READ_EXTERNAL_STORAGE",
+  "android.permission.WRITE_EXTERNAL_STORAGE"
+];
+async function fetchAutomatizatorRelease() {
+  log(t("readingVersion", { url: AUTO_VERSION_URL }), "dim");
+  const versionText = new TextDecoder().decode(await fetchBinary(AUTO_VERSION_URL, "auto-version.txt"));
+  const version = normalizeVersion(versionText);
+  if (!version) throw new Error(t("badVersion"));
+  const apkName = `JePlay-Automatizator-${version}.apk`;
+  const apkUrl = new URL(apkName, DOWNLOAD_BASE).href;
+  log(t("downloading", { url: apkUrl }), "dim");
+  const buffer2 = await fetchBinary(apkUrl, `APK (${apkName})`);
+  if (buffer2.byteLength < 1024) throw new Error(t("apkTooSmall"));
+  log(t("apkSize", { name: apkName, mb: (buffer2.byteLength / (1024 * 1024)).toFixed(2) }));
+  return { version, apkName, buffer: buffer2 };
+}
+async function grantAutomatizatorPermissions(logger = log) {
+  logger(t("utilAutoGranting"), "dim");
+  for (const permission of AUTO_RUNTIME_GRANTS) {
+    const out = await shell(`pm grant ${AUTO_PACKAGE_ID} ${permission} 2>&1 || true`);
+    const trimmed = out.trim();
+    if (trimmed && !/Success|already/i.test(trimmed)) {
+      logger(`  ${permission}: ${trimmed}`, "dim");
+    } else {
+      logger(`  ${permission}: ok`, "dim");
+    }
+  }
+}
+async function enableAutomatizatorBackground(logger = log) {
+  logger(t("utilAutoBackground"), "dim");
+  for (const op of ["RUN_IN_BACKGROUND", "RUN_ANY_IN_BACKGROUND"]) {
+    const out2 = await shell(`appops set ${AUTO_PACKAGE_ID} ${op} allow 2>&1 || true`);
+    logger(`  ${op}: ${out2.trim() || "ok"}`, "dim");
+  }
+  await shell(`cmd deviceidle whitelist +${AUTO_PACKAGE_ID} 2>&1 || dumpsys deviceidle whitelist +${AUTO_PACKAGE_ID} 2>&1 || true`);
+  const listed = await shell(`dumpsys deviceidle whitelist 2>&1 | grep ${AUTO_PACKAGE_ID} || true`);
+  logger(`  deviceidle: ${listed.trim() ? "ok" : "not listed"}`, "dim");
+  const out = await shell(
+    `am broadcast -n ${AUTO_PACKAGE_ID}/.BootReceiver -a ${AUTO_PACKAGE_ID}.action.START 2>&1 || true`
+  );
+  logger(`  start: ${/Broadcast completed/i.test(out) ? "ok" : out.trim() || "ok"}`, "dim");
+}
+async function installAutomatizator({ logger = log } = {}) {
+  const { version, buffer: buffer2 } = await fetchAutomatizatorRelease();
+  logger(t("autoInstalling", { version }), "dim");
+  await pushAndInstall(buffer2, { packageId: AUTO_PACKAGE_ID });
+  const check = await shell(`pm path ${AUTO_PACKAGE_ID} 2>&1 || true`);
+  if (!/package:/i.test(check)) {
+    throw new Error(t("packageMissing"));
+  }
+  await grantAutomatizatorPermissions(logger);
+  await enableAutomatizatorBackground(logger);
+  logger(t("autoInstalled", { version }), "ok");
+  return version;
+}
+async function uninstallAutomatizator({ logger = log } = {}) {
+  if (!await packagePresent(AUTO_PACKAGE_ID)) {
+    logger(t("utilAutoSkip"), "dim");
+    return false;
+  }
+  logger(t("utilAutoUninstalling"), "dim");
+  let out = await shell(`pm uninstall --user 0 ${AUTO_PACKAGE_ID} 2>&1 || true`);
+  if (out.trim()) logger(out.trim(), "dim");
+  if (await packagePresent(AUTO_PACKAGE_ID)) {
+    out = await shell(`pm uninstall ${AUTO_PACKAGE_ID} 2>&1 || true`);
+    if (out.trim()) logger(out.trim(), "dim");
+  }
+  if (await packagePresent(AUTO_PACKAGE_ID)) {
+    throw new Error(t("stillInstalled"));
+  }
+  logger(t("utilAutoUninstalled"), "ok");
   return true;
 }
 async function installWifiManagerAfterJeplay() {
@@ -5747,14 +5855,26 @@ function paintWifiUtilityButton(installed) {
     utilWifiBtn.dataset.action = "install";
   }
 }
+function paintAutoUtilityButton(installed) {
+  if (!utilAutoBtn) return;
+  utilAutoBtn.disabled = false;
+  if (installed) {
+    utilAutoBtn.textContent = t("utilUninstallAuto");
+    utilAutoBtn.dataset.action = "uninstall";
+  } else {
+    utilAutoBtn.textContent = t("utilInstallAuto");
+    utilAutoBtn.dataset.action = "install";
+  }
+}
 async function refreshUtilityButtons() {
   if (!adb) return;
-  const [carplay, drivelabs, turbodog, mapsId, wifiInstalled] = await Promise.all([
+  const [carplay, drivelabs, turbodog, mapsId, wifiInstalled, autoInstalled] = await Promise.all([
     packageState(OEM_CARPLAY_PKG),
     packageState(DRIVELABS_NAVI_PKG),
     packageState(TURBODOG_PKG),
     resolveMapsPackage(),
-    packagePresent(WIFI_PACKAGE_ID)
+    packagePresent(WIFI_PACKAGE_ID),
+    packagePresent(AUTO_PACKAGE_ID)
   ]);
   paintToggleButton(utilCarplayBtn, carplay, {
     enableLabel: t("utilEnableCarplay"),
@@ -5772,6 +5892,7 @@ async function refreshUtilityButtons() {
     missingId: TURBODOG_PKG
   });
   paintWifiUtilityButton(wifiInstalled);
+  paintAutoUtilityButton(autoInstalled);
   if (!mapsId) {
     paintToggleButton(utilMapsBtn, "missing", {
       enableLabel: t("utilEnableMaps"),
@@ -6299,6 +6420,27 @@ utilWifiBtn?.addEventListener("click", async () => {
     }
   } catch (error) {
     utilLog(t("utilWifiFail", { error: String(error?.message || error) }), "err");
+  } finally {
+    busy = false;
+    setConnectedUi(true);
+    await refreshUtilityButtons().catch(() => {
+    });
+  }
+});
+utilAutoBtn?.addEventListener("click", async () => {
+  if (!adb || busy) return;
+  const action = utilAutoBtn.dataset.action;
+  busy = true;
+  utilAutoBtn.disabled = true;
+  try {
+    if (action === "uninstall") {
+      await uninstallAutomatizator({ logger: utilLog });
+    } else {
+      const version = await installAutomatizator({ logger: utilLog });
+      utilLog(t("utilAutoInstalled", { version }), "ok");
+    }
+  } catch (error) {
+    utilLog(t("utilAutoFail", { error: String(error?.message || error) }), "err");
   } finally {
     busy = false;
     setConnectedUi(true);

@@ -4,20 +4,23 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.shilapi.xcertplay.hud.ClimateOemResolver
 import com.shilapi.xcertplay.hud.DesayHvacClient
 import com.shilapi.xcertplay.hud.DesayHvacCodes
+import com.shilapi.xcertplay.hud.DesayHvacTemp
 
 /**
- * Compact climate UI for the passenger-side third, styled after Desay SVHvac:
- * dark glass chips, large temperature, HVAC / Seat tabs, heat level pips.
- * Still drives carinfo VDB (Phase 2); optional OEM fullscreen sheet.
+ * Compact climate UI for the passenger-side third.
+ * Drives carinfo VDB with OEM step encoding + periodic readback.
  */
 class ClimateSidePanelHost(
     context: Context,
@@ -30,6 +33,7 @@ class ClimateSidePanelHost(
     private val pages = FrameLayout(context)
     private val climatePage: LinearLayout
     private val seatsPage: LinearLayout
+    private val mainHandler = Handler(Looper.getMainLooper())
     private lateinit var tabHvac: TextView
     private lateinit var tabSeat: TextView
     private lateinit var tempLabel: TextView
@@ -37,17 +41,28 @@ class ClimateSidePanelHost(
     private lateinit var powerChip: TextView
     private lateinit var acChip: TextView
     private lateinit var autoChip: TextView
-    private lateinit var driverHeat: TextView
-    private lateinit var passengerHeat: TextView
+    private lateinit var driverSeat: SeatRow
+    private lateinit var passengerSeat: SeatRow
 
     private var page = PAGE_HVAC
     private var powerOn = true
     private var acOn = false
     private var autoOn = false
-    private var tempLevel = 22
+    /** OEM TEMPERATURE cmd step (not °C). */
+    private var tempStep = DesayHvacTemp.stepFromWholeCelsius(22)
     private var fanLevel = 3
-    private var seatDriverLevel = 0
-    private var seatPassengerLevel = 0
+    private var seatDriverHeat = 0
+    private var seatDriverVent = 0
+    private var seatPassengerHeat = 0
+    private var seatPassengerVent = 0
+    private var pollStarted = false
+
+    private val pollRunnable = object : Runnable {
+        override fun run() {
+            syncFromCar()
+            mainHandler.postDelayed(this, POLL_MS)
+        }
+    }
 
     init {
         orientation = VERTICAL
@@ -81,7 +96,9 @@ class ClimateSidePanelHost(
         applyTheme()
         showPage(PAGE_HVAC)
         tryOemEmbed(embedFrame)
+        syncFromCar()
         refreshLabels()
+        startPolling()
     }
 
     fun applyTheme() {
@@ -91,13 +108,64 @@ class ClimateSidePanelHost(
         paintChip(autoChip, autoOn, accent = ACCENT_COOL)
         tempLabel.setTextColor(if (night()) Color.WHITE else Color.BLACK)
         fanPips.setTextColor(secondaryColor())
-        paintSeat(driverHeat, seatDriverLevel)
-        paintSeat(passengerHeat, seatPassengerLevel)
+        driverSeat.refresh()
+        passengerSeat.refresh()
     }
 
     fun release() {
+        stopPolling()
         embed.release()
         hvac.release()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        startPolling()
+    }
+
+    override fun onDetachedFromWindow() {
+        stopPolling()
+        super.onDetachedFromWindow()
+    }
+
+    private fun startPolling() {
+        if (pollStarted) return
+        pollStarted = true
+        mainHandler.postDelayed(pollRunnable, POLL_MS)
+    }
+
+    private fun stopPolling() {
+        pollStarted = false
+        mainHandler.removeCallbacks(pollRunnable)
+    }
+
+    private fun syncFromCar() {
+        hvac.readHvac(DesayHvacCodes.HvacCmd.TEMPERATURE)?.let { step ->
+            if (step in 0..DesayHvacTemp.MAX_STEP_HALF) tempStep = step
+        }
+        hvac.readHvac(DesayHvacCodes.HvacCmd.FAN)?.let { fan ->
+            if (fan in 0..8) fanLevel = fan
+        }
+        hvac.readHvac(DesayHvacCodes.HvacCmd.POWER)?.let { power ->
+            // OEM bitfield / 1=on 2=off — treat 2 as off, else on if non-zero.
+            powerOn = power != DesayHvacCodes.HvacValue.POWER_OFF && power != 0
+        }
+        hvac.readHvac(DesayHvacCodes.HvacCmd.AC)?.let { ac ->
+            acOn = ac == DesayHvacCodes.HvacValue.TOGGLE_ON
+        }
+        hvac.readSeat(DesayHvacCodes.SeatCmd.FRONT_LEFT_HEAT)?.let {
+            seatDriverHeat = it.coerceIn(0, 3)
+        }
+        hvac.readSeat(DesayHvacCodes.SeatCmd.FRONT_RIGHT_HEAT)?.let {
+            seatPassengerHeat = it.coerceIn(0, 3)
+        }
+        hvac.readSeat(DesayHvacCodes.SeatCmd.FRONT_LEFT_VENT)?.let {
+            seatDriverVent = it.coerceIn(0, 3)
+        }
+        hvac.readSeat(DesayHvacCodes.SeatCmd.FRONT_RIGHT_VENT)?.let {
+            seatPassengerVent = it.coerceIn(0, 3)
+        }
+        refreshLabels()
     }
 
     private fun tryOemEmbed(embedFrame: View) {
@@ -141,8 +209,8 @@ class ClimateSidePanelHost(
             gravity = Gravity.CENTER_VERTICAL
         }
         tempRow.addView(roundBtn("−") {
-            tempLevel = (tempLevel - 1).coerceAtLeast(15)
-            hvac.sendHvac(DesayHvacCodes.HvacCmd.TEMPERATURE, tempLevel)
+            tempStep = (tempStep - 1).coerceAtLeast(0)
+            hvac.sendHvac(DesayHvacCodes.HvacCmd.TEMPERATURE, tempStep)
             refreshLabels()
         }, LayoutParams(dp(48), dp(48)))
         tempLabel = TextView(context).apply {
@@ -153,8 +221,8 @@ class ClimateSidePanelHost(
         }
         tempRow.addView(tempLabel, LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
         tempRow.addView(roundBtn("+") {
-            tempLevel = (tempLevel + 1).coerceAtMost(32)
-            hvac.sendHvac(DesayHvacCodes.HvacCmd.TEMPERATURE, tempLevel)
+            tempStep = (tempStep + 1).coerceAtMost(DesayHvacTemp.MAX_STEP_WHOLE)
+            hvac.sendHvac(DesayHvacCodes.HvacCmd.TEMPERATURE, tempStep)
             refreshLabels()
         }, LayoutParams(dp(48), dp(48)))
         page.addView(tempRow, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
@@ -204,7 +272,6 @@ class ClimateSidePanelHost(
         }
         autoChip = chip("AUTO", autoOn, ACCENT_COOL) {
             autoOn = !autoOn
-            // OEM uses mode cmd family; pulse AC_PULSE-adjacent until live map confirms AUTO id.
             hvac.sendHvac(DesayHvacCodes.HvacCmd.AC, if (autoOn) 1 else 2)
             refreshLabels()
         }
@@ -219,27 +286,45 @@ class ClimateSidePanelHost(
         val page = LinearLayout(context).apply {
             orientation = VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, dp(16), 0, 0)
+            setPadding(0, dp(8), 0, 0)
             visibility = View.GONE
         }
-        driverHeat = seatCard(
-            context.getString(com.shilapi.xcertplay.host.R.string.climate_panel_seat_driver),
-        ) {
-            seatDriverLevel = nextHeat(seatDriverLevel)
-            hvac.sendSeat(DesayHvacCodes.SeatCmd.FRONT_LEFT_HEAT, seatDriverLevel)
-            refreshLabels()
-        }
-        passengerHeat = seatCard(
-            context.getString(com.shilapi.xcertplay.host.R.string.climate_panel_seat_passenger),
-        ) {
-            seatPassengerLevel = nextHeat(seatPassengerLevel)
-            hvac.sendSeat(DesayHvacCodes.SeatCmd.FRONT_RIGHT_HEAT, seatPassengerLevel)
-            refreshLabels()
-        }
-        page.addView(driverHeat, LayoutParams(LayoutParams.MATCH_PARENT, dp(72)).apply {
-            bottomMargin = dp(10)
+        driverSeat = SeatRow(
+            title = context.getString(com.shilapi.xcertplay.host.R.string.climate_panel_seat_driver),
+            seatRes = com.shilapi.xcertplay.host.R.drawable.jeplay_climate_seat_driver,
+            heatLevel = { seatDriverHeat },
+            ventLevel = { seatDriverVent },
+            onHeat = {
+                seatDriverHeat = nextHeat(seatDriverHeat)
+                hvac.sendSeat(DesayHvacCodes.SeatCmd.FRONT_LEFT_HEAT, seatDriverHeat)
+                refreshLabels()
+            },
+            onVent = {
+                seatDriverVent = nextHeat(seatDriverVent)
+                hvac.sendSeat(DesayHvacCodes.SeatCmd.FRONT_LEFT_VENT, seatDriverVent)
+                refreshLabels()
+            },
+        )
+        passengerSeat = SeatRow(
+            title = context.getString(com.shilapi.xcertplay.host.R.string.climate_panel_seat_passenger),
+            seatRes = com.shilapi.xcertplay.host.R.drawable.jeplay_climate_seat_passenger,
+            heatLevel = { seatPassengerHeat },
+            ventLevel = { seatPassengerVent },
+            onHeat = {
+                seatPassengerHeat = nextHeat(seatPassengerHeat)
+                hvac.sendSeat(DesayHvacCodes.SeatCmd.FRONT_RIGHT_HEAT, seatPassengerHeat)
+                refreshLabels()
+            },
+            onVent = {
+                seatPassengerVent = nextHeat(seatPassengerVent)
+                hvac.sendSeat(DesayHvacCodes.SeatCmd.FRONT_RIGHT_VENT, seatPassengerVent)
+                refreshLabels()
+            },
+        )
+        page.addView(driverSeat, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = dp(8)
         })
-        page.addView(passengerHeat, LayoutParams(LayoutParams.MATCH_PARENT, dp(72)))
+        page.addView(passengerSeat, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
         return page
     }
 
@@ -251,10 +336,7 @@ class ClimateSidePanelHost(
     }
 
     private fun refreshLabels() {
-        tempLabel.text = context.getString(
-            com.shilapi.xcertplay.host.R.string.climate_panel_temp_format,
-            tempLevel,
-        )
+        tempLabel.text = DesayHvacTemp.formatCelsius(tempStep)
         fanPips.text = context.getString(
             com.shilapi.xcertplay.host.R.string.climate_panel_fan_format,
             fanGlyphs(fanLevel),
@@ -263,8 +345,8 @@ class ClimateSidePanelHost(
         paintChip(powerChip, powerOn, ACCENT_POWER)
         paintChip(acChip, acOn, ACCENT_COOL)
         paintChip(autoChip, autoOn, ACCENT_COOL)
-        paintSeat(driverHeat, seatDriverLevel)
-        paintSeat(passengerHeat, seatPassengerLevel)
+        if (::driverSeat.isInitialized) driverSeat.refresh()
+        if (::passengerSeat.isInitialized) passengerSeat.refresh()
     }
 
     private fun paintTabs() {
@@ -328,24 +410,6 @@ class ClimateSidePanelHost(
             setOnClickListener { onClick() }
         }
 
-    private fun seatCard(title: String, onClick: () -> Unit): TextView =
-        TextView(context).apply {
-            gravity = Gravity.CENTER
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            isClickable = true
-            setOnClickListener { onClick() }
-            tag = title
-        }
-
-    private fun paintSeat(view: TextView, level: Int) {
-        val title = view.tag as? String ?: ""
-        view.text = "$title\n${heatPips(level)}"
-        val active = level > 0
-        view.setTextColor(if (active) Color.WHITE else secondaryColor())
-        view.background = rounded(if (active) ACCENT_HEAT else if (night()) CHIP_NIGHT else CHIP_DAY, dp(14).toFloat())
-    }
-
     private fun ghostLink(label: String, onClick: () -> Unit): TextView =
         TextView(context).apply {
             text = label
@@ -369,20 +433,97 @@ class ClimateSidePanelHost(
             for (i in 1..8) append(if (i <= level) '●' else '○')
         }
 
-    private fun heatPips(level: Int): String =
-        buildString {
-            for (i in 1..3) append(if (i <= level) '▮' else '▯')
-        }
-
     private fun nextHeat(level: Int): Int = if (level >= 3) 0 else level + 1
 
     private fun dp(value: Int): Int =
         Math.round(value * resources.displayMetrics.density)
 
+    private fun heatDrawable(level: Int): Int = when (level.coerceIn(0, 3)) {
+        1 -> com.shilapi.xcertplay.host.R.drawable.jeplay_climate_heat_1
+        2 -> com.shilapi.xcertplay.host.R.drawable.jeplay_climate_heat_2
+        3 -> com.shilapi.xcertplay.host.R.drawable.jeplay_climate_heat_3
+        else -> com.shilapi.xcertplay.host.R.drawable.jeplay_climate_heat_0
+    }
+
+    private fun ventDrawable(level: Int): Int = when (level.coerceIn(0, 3)) {
+        1 -> com.shilapi.xcertplay.host.R.drawable.jeplay_climate_vent_1
+        2 -> com.shilapi.xcertplay.host.R.drawable.jeplay_climate_vent_2
+        3 -> com.shilapi.xcertplay.host.R.drawable.jeplay_climate_vent_3
+        else -> com.shilapi.xcertplay.host.R.drawable.jeplay_climate_vent_0
+    }
+
+    private inner class SeatRow(
+        title: String,
+        seatRes: Int,
+        private val heatLevel: () -> Int,
+        private val ventLevel: () -> Int,
+        onHeat: () -> Unit,
+        onVent: () -> Unit,
+    ) : LinearLayout(context) {
+        private val heatIcon: ImageView
+        private val ventIcon: ImageView
+
+        init {
+            orientation = VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            background = rounded(if (night()) CHIP_NIGHT else CHIP_DAY, dp(14).toFloat())
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+
+            val label = TextView(context).apply {
+                text = title
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                setTextColor(secondaryColor())
+            }
+            addView(label, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+
+            val seat = ImageView(context).apply {
+                setImageResource(seatRes)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                adjustViewBounds = true
+            }
+            addView(seat, LayoutParams(LayoutParams.MATCH_PARENT, dp(110)).apply {
+                topMargin = dp(4)
+            })
+
+            val controls = LinearLayout(context).apply {
+                orientation = HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            heatIcon = ImageView(context).apply {
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                isClickable = true
+                contentDescription = context.getString(
+                    com.shilapi.xcertplay.host.R.string.climate_panel_seat_heat,
+                )
+                setOnClickListener { onHeat() }
+            }
+            ventIcon = ImageView(context).apply {
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                isClickable = true
+                contentDescription = context.getString(
+                    com.shilapi.xcertplay.host.R.string.climate_panel_seat_vent,
+                )
+                setOnClickListener { onVent() }
+            }
+            controls.addView(heatIcon, LayoutParams(0, dp(44), 1f))
+            controls.addView(ventIcon, LayoutParams(0, dp(44), 1f))
+            addView(controls, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(4)
+            })
+            refresh()
+        }
+
+        fun refresh() {
+            heatIcon.setImageResource(heatDrawable(heatLevel()))
+            ventIcon.setImageResource(ventDrawable(ventLevel()))
+        }
+    }
+
     companion object {
         private const val PAGE_HVAC = 0
         private const val PAGE_SEAT = 1
-        // OEM night glass / accents (approximated from SVHvac diy_hvac_bg + heat orange).
+        private const val POLL_MS = 1000L
         private const val CHIP_NIGHT = 0x33FFFFFF
         private const val CHIP_DAY = 0x22000000
         private const val BAR_NIGHT = 0x22FFFFFF
@@ -390,6 +531,5 @@ class ClimateSidePanelHost(
         private const val ACCENT_TAB = 0xFF3A7CA5.toInt()
         private const val ACCENT_COOL = 0xFF2F6F9F.toInt()
         private const val ACCENT_POWER = 0xFF3D8B6E.toInt()
-        private const val ACCENT_HEAT = 0xFFC45C26.toInt()
     }
 }

@@ -23,6 +23,10 @@ const CREDENTIAL_STORE_NAME = "jeplay-webadb";
 const WIFI_PACKAGE_ID = "com.obukhow.jaecoo.wifimanager";
 const WIFI_VERSION_URL = new URL("../download/wifi-version.txt", import.meta.url).href;
 
+/** Companion Automatizator (published next to JePlay APKs). */
+const AUTO_PACKAGE_ID = "com.obukhow.jaecoo.automatizator";
+const AUTO_VERSION_URL = new URL("../download/auto-version.txt", import.meta.url).href;
+
 /** OEM packages toggled from the Utilities popup / post-install. */
 const OEM_CARPLAY_PKG = "com.desaysv.vehicle.carplayapp";
 const DRIVELABS_NAVI_PKG = "ru.yandex.yandexnavi.auto";
@@ -180,6 +184,20 @@ const STRINGS = {
     wifiInstalled: "Wi‑Fi Manager {version} установлен",
     wifiFail: "Wi‑Fi Manager не установился: {error}",
     wifiUpdating: "Wi‑Fi Manager уже есть — обновляю через удаление…",
+    packageUpdating: "Уже установлено — обновляю через удаление…",
+    utilInstallAuto: "Установить Автоматизатор",
+    utilUninstallAuto: "Удалить Автоматизатор",
+    utilAutoInstalling: "Ставлю Автоматизатор {version}…",
+    utilAutoInstalled: "Автоматизатор {version} установлен",
+    utilAutoUninstalling: "Удаляю Автоматизатор…",
+    utilAutoUninstalled: "Автоматизатор удалён",
+    utilAutoGranting: "Выдаю права Автоматизатора…",
+    utilAutoBackground: "Включаю работу Автоматизатора в фоне…",
+    utilAutoFail: "Автоматизатор: {error}",
+    utilAutoSkip: "Автоматизатор не установлен — пропускаю удаление",
+    autoInstalling: "Ставлю Автоматизатор {version}…",
+    autoInstalled: "Автоматизатор {version} установлен",
+    autoFail: "Автоматизатор не установился: {error}",
     utilPkgMissing: "Пакет {id} на ГУ не найден",
     utilPkgEnabled: "{label}: включён",
     utilPkgDisabled: "{label}: выключен",
@@ -318,6 +336,20 @@ const STRINGS = {
     wifiInstalled: "Wi‑Fi Manager {version} installed",
     wifiFail: "Wi‑Fi Manager install failed: {error}",
     wifiUpdating: "Wi‑Fi Manager already present — updating via uninstall…",
+    packageUpdating: "Already installed — updating via uninstall…",
+    utilInstallAuto: "Install Automatizator",
+    utilUninstallAuto: "Uninstall Automatizator",
+    utilAutoInstalling: "Installing Automatizator {version}…",
+    utilAutoInstalled: "Automatizator {version} installed",
+    utilAutoUninstalling: "Uninstalling Automatizator…",
+    utilAutoUninstalled: "Automatizator uninstalled",
+    utilAutoGranting: "Granting Automatizator permissions…",
+    utilAutoBackground: "Letting Automatizator run in the background…",
+    utilAutoFail: "Automatizator: {error}",
+    utilAutoSkip: "Automatizator is not installed — skip uninstall",
+    autoInstalling: "Installing Automatizator {version}…",
+    autoInstalled: "Automatizator {version} installed",
+    autoFail: "Automatizator install failed: {error}",
     utilPkgMissing: "Package {id} not found on the head unit",
     utilPkgEnabled: "{label}: enabled",
     utilPkgDisabled: "{label}: disabled",
@@ -387,6 +419,7 @@ const utilDrivelabsBtn = $("util-drivelabs-btn");
 const utilMapsBtn = $("util-maps-btn");
 const utilTurbodogBtn = $("util-turbodog-btn");
 const utilWifiBtn = $("util-wifi-btn");
+const utilAutoBtn = $("util-auto-btn");
 const utilHotspotBtn = $("util-hotspot-btn");
 const utilDiagBtn = $("util-diag-btn");
 const utilDiagPanel = $("util-diag-panel");
@@ -952,9 +985,11 @@ async function pushAndInstall(buffer, { packageId = null } = {}) {
       result.status === -6);
 
   if (alreadyExists) {
-    log(t("wifiUpdating"), "dim");
-    await shell(`pm uninstall --user 0 ${packageId} 2>&1 || true`);
-    await shell(`pm uninstall ${packageId} 2>&1 || true`);
+    log(t("packageUpdating"), "dim");
+    // Automatizator keeps SharedPreferences across update (-k). Other packages still wipe.
+    const keepData = packageId === AUTO_PACKAGE_ID ? " -k" : "";
+    await shell(`pm uninstall${keepData} --user 0 ${packageId} 2>&1 || true`);
+    await shell(`pm uninstall${keepData} ${packageId} 2>&1 || true`);
     await pushBuffer(buffer, REMOTE_TARGET);
     await pushBuffer(helper, REMOTE_HELPER);
     result = await runLocalInstall();
@@ -1092,6 +1127,101 @@ async function uninstallWifiManager({ logger = log } = {}) {
     throw new Error(t("stillInstalled"));
   }
   logger(t("utilWifiUninstalled"), "ok");
+  return true;
+}
+
+const AUTO_RUNTIME_GRANTS = [
+  "android.permission.BLUETOOTH_CONNECT",
+  "android.permission.BLUETOOTH",
+  "android.permission.READ_EXTERNAL_STORAGE",
+  "android.permission.WRITE_EXTERNAL_STORAGE",
+];
+
+async function fetchAutomatizatorRelease() {
+  log(t("readingVersion", { url: AUTO_VERSION_URL }), "dim");
+  const versionText = new TextDecoder().decode(await fetchBinary(AUTO_VERSION_URL, "auto-version.txt"));
+  const version = normalizeVersion(versionText);
+  if (!version) throw new Error(t("badVersion"));
+
+  const apkName = `JePlay-Automatizator-${version}.apk`;
+  const apkUrl = new URL(apkName, DOWNLOAD_BASE).href;
+  log(t("downloading", { url: apkUrl }), "dim");
+  const buffer = await fetchBinary(apkUrl, `APK (${apkName})`);
+  if (buffer.byteLength < 1024) throw new Error(t("apkTooSmall"));
+  log(t("apkSize", { name: apkName, mb: (buffer.byteLength / (1024 * 1024)).toFixed(2) }));
+  return { version, apkName, buffer };
+}
+
+/** @param {(line: string, kind?: string) => void} [logger] */
+async function grantAutomatizatorPermissions(logger = log) {
+  logger(t("utilAutoGranting"), "dim");
+  for (const permission of AUTO_RUNTIME_GRANTS) {
+    const out = await shell(`pm grant ${AUTO_PACKAGE_ID} ${permission} 2>&1 || true`);
+    const trimmed = out.trim();
+    if (trimmed && !/Success|already/i.test(trimmed)) {
+      logger(`  ${permission}: ${trimmed}`, "dim");
+    } else {
+      logger(`  ${permission}: ok`, "dim");
+    }
+  }
+}
+
+/**
+ * Lets the companion start with the head unit and keep running without being opened:
+ * exempts it from background limits and the idle whitelist, then sends it one explicit
+ * broadcast. A freshly installed package is "stopped" and gets no boot broadcast until
+ * something starts it, and a broadcast to a named component does that without opening a screen.
+ * @param {(line: string, kind?: string) => void} [logger]
+ */
+async function enableAutomatizatorBackground(logger = log) {
+  logger(t("utilAutoBackground"), "dim");
+  for (const op of ["RUN_IN_BACKGROUND", "RUN_ANY_IN_BACKGROUND"]) {
+    const out = await shell(`appops set ${AUTO_PACKAGE_ID} ${op} allow 2>&1 || true`);
+    logger(`  ${op}: ${out.trim() || "ok"}`, "dim");
+  }
+  await shell(`cmd deviceidle whitelist +${AUTO_PACKAGE_ID} 2>&1 || dumpsys deviceidle whitelist +${AUTO_PACKAGE_ID} 2>&1 || true`);
+  const listed = await shell(`dumpsys deviceidle whitelist 2>&1 | grep ${AUTO_PACKAGE_ID} || true`);
+  logger(`  deviceidle: ${listed.trim() ? "ok" : "not listed"}`, "dim");
+  const out = await shell(
+    `am broadcast -n ${AUTO_PACKAGE_ID}/.BootReceiver -a ${AUTO_PACKAGE_ID}.action.START 2>&1 || true`,
+  );
+  logger(`  start: ${/Broadcast completed/i.test(out) ? "ok" : out.trim() || "ok"}`, "dim");
+}
+
+/**
+ * Download + install companion Automatizator.
+ * @param {{ logger?: (line: string, kind?: string) => void }} [opts]
+ */
+async function installAutomatizator({ logger = log } = {}) {
+  const { version, buffer } = await fetchAutomatizatorRelease();
+  logger(t("autoInstalling", { version }), "dim");
+  await pushAndInstall(buffer, { packageId: AUTO_PACKAGE_ID });
+  const check = await shell(`pm path ${AUTO_PACKAGE_ID} 2>&1 || true`);
+  if (!/package:/i.test(check)) {
+    throw new Error(t("packageMissing"));
+  }
+  await grantAutomatizatorPermissions(logger);
+  await enableAutomatizatorBackground(logger);
+  logger(t("autoInstalled", { version }), "ok");
+  return version;
+}
+
+async function uninstallAutomatizator({ logger = log } = {}) {
+  if (!(await packagePresent(AUTO_PACKAGE_ID))) {
+    logger(t("utilAutoSkip"), "dim");
+    return false;
+  }
+  logger(t("utilAutoUninstalling"), "dim");
+  let out = await shell(`pm uninstall --user 0 ${AUTO_PACKAGE_ID} 2>&1 || true`);
+  if (out.trim()) logger(out.trim(), "dim");
+  if (await packagePresent(AUTO_PACKAGE_ID)) {
+    out = await shell(`pm uninstall ${AUTO_PACKAGE_ID} 2>&1 || true`);
+    if (out.trim()) logger(out.trim(), "dim");
+  }
+  if (await packagePresent(AUTO_PACKAGE_ID)) {
+    throw new Error(t("stillInstalled"));
+  }
+  logger(t("utilAutoUninstalled"), "ok");
   return true;
 }
 
@@ -1286,14 +1416,27 @@ function paintWifiUtilityButton(installed) {
   }
 }
 
+function paintAutoUtilityButton(installed) {
+  if (!utilAutoBtn) return;
+  utilAutoBtn.disabled = false;
+  if (installed) {
+    utilAutoBtn.textContent = t("utilUninstallAuto");
+    utilAutoBtn.dataset.action = "uninstall";
+  } else {
+    utilAutoBtn.textContent = t("utilInstallAuto");
+    utilAutoBtn.dataset.action = "install";
+  }
+}
+
 async function refreshUtilityButtons() {
   if (!adb) return;
-  const [carplay, drivelabs, turbodog, mapsId, wifiInstalled] = await Promise.all([
+  const [carplay, drivelabs, turbodog, mapsId, wifiInstalled, autoInstalled] = await Promise.all([
     packageState(OEM_CARPLAY_PKG),
     packageState(DRIVELABS_NAVI_PKG),
     packageState(TURBODOG_PKG),
     resolveMapsPackage(),
     packagePresent(WIFI_PACKAGE_ID),
+    packagePresent(AUTO_PACKAGE_ID),
   ]);
   paintToggleButton(utilCarplayBtn, carplay, {
     enableLabel: t("utilEnableCarplay"),
@@ -1311,6 +1454,7 @@ async function refreshUtilityButtons() {
     missingId: TURBODOG_PKG,
   });
   paintWifiUtilityButton(wifiInstalled);
+  paintAutoUtilityButton(autoInstalled);
   if (!mapsId) {
     paintToggleButton(utilMapsBtn, "missing", {
       enableLabel: t("utilEnableMaps"),
@@ -1913,6 +2057,27 @@ utilWifiBtn?.addEventListener("click", async () => {
     }
   } catch (error) {
     utilLog(t("utilWifiFail", { error: String(error?.message || error) }), "err");
+  } finally {
+    busy = false;
+    setConnectedUi(true);
+    await refreshUtilityButtons().catch(() => {});
+  }
+});
+
+utilAutoBtn?.addEventListener("click", async () => {
+  if (!adb || busy) return;
+  const action = utilAutoBtn.dataset.action;
+  busy = true;
+  utilAutoBtn.disabled = true;
+  try {
+    if (action === "uninstall") {
+      await uninstallAutomatizator({ logger: utilLog });
+    } else {
+      const version = await installAutomatizator({ logger: utilLog });
+      utilLog(t("utilAutoInstalled", { version }), "ok");
+    }
+  } catch (error) {
+    utilLog(t("utilAutoFail", { error: String(error?.message || error) }), "err");
   } finally {
     busy = false;
     setConnectedUi(true);

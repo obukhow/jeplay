@@ -462,7 +462,7 @@
     <string name="your_maps_music_and_conversations_carplay_right_here_on_yo">Le tue mappe, la tua musica e le tue conversazioni.\nCarPlay, proprio qui sul display della tua auto.</string>
     <string name="your_phone_your_drive">IL TUO TELEFONO. LA TUA GUIDA.</string>
     <string name="your_report_was_saved_to_the_selected_location">Il report è stato salvato nella posizione selezionata.</string>
-    <string name="cluster_waiting_for_map">DiPlay · in attesa della mappa di CarPlay</string>
+    <string name="cluster_waiting_for_map">In attesa della connessione</string>
     <string name="option_size_large">Grande</string>
     <string name="option_size_medium">Medio</string>
     <string name="option_size_small">Piccolo</string>

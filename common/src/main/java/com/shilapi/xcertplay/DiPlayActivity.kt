@@ -378,6 +378,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        maybeUnfreezeCluster(intent)
         // Back on the home page finishes this activity while the session runs on, so the icon lands here.
         if (savedInstanceState == null && isLauncherIntent(intent) && CarPlayBackgroundSession.hasSession()) {
             openProjection(); finish(); return
@@ -390,6 +391,8 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         rememberLaunchAppearance()
         languagePreferenceAtCreate = AppLocale.preference(this)
         com.shilapi.xcertplay.hud.BydNavigationOutputs.onAppOpened(applicationContext)
+        // JAECOO: SMS circle before CarPlay — otherwise QNX freezes waiting for area answer.
+        JaecooDesayWheelGuard.ensure(applicationContext)
         PhoneAudioRoute.attach(applicationContext)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         if (Build.VERSION.SDK_INT >= 28) {
@@ -440,10 +443,13 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 else { isEnabled = false; onBackPressedDispatcher.onBackPressed(); isEnabled = true }
             }
         })
+        // JAECOO: occupy display #2 before CarPlay so well / circle do not freeze the meter.
+        JaecooClusterPlaceholder.ensure(this)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent); setIntent(intent)
+        maybeUnfreezeCluster(intent)
         connectionSettingsReturnCategory = null
         // CarPlay runs in its own task, so the launcher icon resumes this one. Settings opened from
         // CarPlay carry a "page" extra, which isLauncherIntent rejects.
@@ -565,6 +571,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 handler.post { connect(DiPlayPreferences.autoConnectWireless(this)) }
             }
         }
+        JaecooClusterPlaceholder.ensure(this) // JAECOO
     }
     override fun onPause() {
         appearanceUpdatesResumed = false
@@ -596,6 +603,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         vehicleProbeAuthorizationInProgress = false
         vehicleProbeInProgress = false
         automaticVehicleValidationInProgress = false
+        JaecooClusterPlaceholder.dismissIfHost(this) // JAECOO
         super.onDestroy()
     }
 
@@ -1758,12 +1766,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         } else {
             filteredSection(content, SettingsSection.WHEEL_KEYS,
                 getString(R.string.settings_wheel_keys), R.drawable.ic_dp_controls) { card ->
-                toggle(
-                    card,
-                    JaecooEnhancedSiriUi.title(this),
-                    JaecooEnhancedSiriUi.description(this),
-                    JaecooEnhancedSiriUi.enabled(this),
-                ) { JaecooEnhancedSiriUi.setEnabled(this, it) }
+                jaecooEnhancedSiriControls(card)
             }
         }
         filteredSection(content, SettingsSection.CONNECTION_SETUP,
@@ -2256,6 +2259,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 else getString(R.string.shows_the_iphone_s_cluster_map_virtual_stream_description),
                 clusterMapEnabled) {
                 AirPlayPersistence.saveClusterMapEnabled(this, it)
+                if (it) JaecooClusterPlaceholder.ensure(this) else JaecooClusterPlaceholder.dismiss() // JAECOO
                 render()
             }
             if (clusterMapEnabled) {
@@ -4683,6 +4687,22 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }, matchButton(10, 56))
     }
 
+    /** JAECOO: Hey Siri listen toggle + explicit re-download of voice packs. */
+    private fun jaecooEnhancedSiriControls(card: LinearLayout) {
+        toggle(
+            card,
+            JaecooEnhancedSiriUi.title(this),
+            JaecooEnhancedSiriUi.description(this),
+            JaecooEnhancedSiriUi.enabled(this),
+        ) { JaecooEnhancedSiriUi.setEnabled(this, it) }
+        card.addView(
+            button(JaecooEnhancedSiriUi.downloadButtonTitle(this), false) {
+                toast(JaecooEnhancedSiriUi.downloadComponents(this))
+            },
+            matchButton(10, 56),
+        )
+    }
+
     /** Steering-wheel keys for the dashboard map zoom and the CarPlay joystick: the switches, the key service and the keys. */
     // One place for the key service setup, above every feature that needs it.
     private fun wheelKeysSettings(card: LinearLayout) {
@@ -4696,12 +4716,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         }
         siriKeyControls(card)
         // JAECOO: continuous OEM "Hey Siri" (also offered when this whole section is hidden).
-        toggle(
-            card,
-            JaecooEnhancedSiriUi.title(this),
-            JaecooEnhancedSiriUi.description(this),
-            JaecooEnhancedSiriUi.enabled(this),
-        ) { JaecooEnhancedSiriUi.setEnabled(this, it) }
+        jaecooEnhancedSiriControls(card)
         toggle(card, getString(R.string.wheel_media_play_pause),
             getString(R.string.wheel_media_play_pause_description),
             WheelZoomSettings.mediaPlayPause(this)) {
@@ -6249,6 +6264,18 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             .setNeutralButton(getString(R.string.reset_carplay_wi_fi)) { _, _ ->
                 confirmWirelessReset()
             }.show()
+    }
+
+    /** ADB: am start -n ru.jeplay.app/...DiPlayActivity -a com.shilapi.xcertplay.action.UNFREEZE_CLUSTER */
+    private fun maybeUnfreezeCluster(intent: Intent?) {
+        if (intent?.action != ClusterUnfreezeReceiver.ACTION) return
+        val area = intent.getIntExtra(
+            ClusterUnfreezeReceiver.EXTRA_NAVI_AREA,
+            intent.getIntExtra("area", com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.AREA_FULL),
+        )
+        android.util.Log.i("DiPlay-ClusterUnfreeze", "activity unfreeze area=$area")
+        com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.start(applicationContext)
+        com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.unfreezeMeter(area)
     }
 
     private fun handleWirelessRecovery() {

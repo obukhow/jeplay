@@ -26,13 +26,17 @@ object DesayHvacCodes {
     const val EXTRA_TYPE = "type"
     const val EXTRA_PAGE = "page"
 
-    /** HVAC module command ids used by OEM HvacModel / HvacService. */
+    /**
+     * HVAC module command ids (SVHvac HvacModel, config.e()==0 path).
+     * Temperature is CMD **10** (read `f(10)`, write S0/U0/z); wind/fan is CMD **12**
+     * (`onWindSpeedStatus` / m0). Do not swap — live JePlay mixed them once.
+     */
     object HvacCmd {
         const val POWER = 9
         const val AC = 1
         const val AC_PULSE = 4
-        const val TEMPERATURE = 12
-        const val FAN = 10
+        const val TEMPERATURE = 10
+        const val FAN = 12
         const val RECIRC = 8
     }
 
@@ -44,16 +48,18 @@ object DesayHvacCodes {
     }
 
     /**
-     * Seat heat/vent on [MODULE_CAR_SETTING] (levels 0–3).
-     * Mapping from OEM ChairModel cmd ids.
+     * Seat heat/vent on [MODULE_CAR_SETTING] (display levels 0–3).
+     *
+     * Live SVHvac ChairPageView → ChairModel write map (not the earlier guess):
+     * front vent 93/94, front heat 95/96; rear heat 139/141, rear vent 142/144.
      */
     object SeatCmd {
-        const val FRONT_LEFT_HEAT = 93
-        const val FRONT_RIGHT_HEAT = 94
-        const val REAR_LEFT_HEAT = 95
-        const val REAR_RIGHT_HEAT = 96
-        const val FRONT_LEFT_VENT = 139
-        const val FRONT_RIGHT_VENT = 141
+        const val FRONT_LEFT_VENT = 93
+        const val FRONT_RIGHT_VENT = 94
+        const val FRONT_LEFT_HEAT = 95
+        const val FRONT_RIGHT_HEAT = 96
+        const val REAR_LEFT_HEAT = 139
+        const val REAR_RIGHT_HEAT = 141
         const val REAR_LEFT_VENT = 142
         const val REAR_RIGHT_VENT = 144
     }

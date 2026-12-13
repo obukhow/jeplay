@@ -51,7 +51,7 @@ class ClusterMapPresentationTest {
         assertEquals(android.view.View.VISIBLE, label.visibility)
     }
 
-    @Test fun measuredDarkClusterKeepsReadableWaitingText() {
+    @Test fun measuredDarkClusterStillShowsBrandedWaitingOverlay() {
         val original = android.os.Build.FINGERPRINT
         val contrast = DiLink51ClusterLayout.contrast(context)
         org.robolectric.shadows.ShadowBuild.setFingerprint(DiLink51ClusterLayout.FINGERPRINT)
@@ -59,7 +59,9 @@ class ClusterMapPresentationTest {
         try {
             withPresentation(DiLink51ClusterLayout.FULL, DiLink51ClusterLayout.Theme.MAP) { presentation ->
                 val label: android.view.View = org.robolectric.util.ReflectionHelpers.getField(presentation, "waitingLabel")
-                assertEquals(android.graphics.Color.WHITE, spinner(label).indeterminateTintList?.defaultColor)
+                assertTrue(label is android.view.ViewGroup)
+                assertEquals(android.view.View.VISIBLE, label.visibility)
+                assertTrue(spinner(label).isIndeterminate)
             }
         } finally {
             org.robolectric.shadows.ShadowBuild.setFingerprint(original)
@@ -74,8 +76,8 @@ class ClusterMapPresentationTest {
         assertTrue(video is android.view.SurfaceView)
         val background = label.background as android.graphics.drawable.ColorDrawable
         assertEquals(255, android.graphics.Color.alpha(background.color))
-        // DiPlay's dark theme (the default) gives a black placeholder.
-        assertEquals(android.graphics.Color.BLACK, background.color)
+        // JePlay branded waiting uses a light opaque base under the map art.
+        assertEquals(android.graphics.Color.rgb(236, 240, 245), background.color)
         assertEquals(1f, video.alpha, 0.001f)
         presentation.setStreamActive(true)
         assertEquals(1f, video.alpha, 0.001f)
@@ -86,22 +88,24 @@ class ClusterMapPresentationTest {
         assertEquals(android.view.View.VISIBLE, label.visibility)
     }
 
-    @Test fun legacyPlaceholderFollowsALightAppTheme() {
-        val appearance = AirPlayPersistence.loadAppAppearance(context)
-        AirPlayPersistence.saveAppAppearance(context, AppAppearance.LIGHT)
-        try {
-            withPresentation { presentation ->
-                val label: android.view.View = org.robolectric.util.ReflectionHelpers.getField(presentation, "waitingLabel")
-                assertEquals(android.graphics.Color.rgb(233, 238, 246), (label.background as android.graphics.drawable.ColorDrawable).color)
-                assertEquals(android.graphics.Color.DKGRAY, spinner(label).indeterminateTintList?.defaultColor)
-            }
-        } finally {
-            AirPlayPersistence.saveAppAppearance(context, appearance)
-        }
+    @Test fun brandedWaitingOverlayKeepsAProgressIndicator() = withPresentation { presentation ->
+        val label: android.view.View = org.robolectric.util.ReflectionHelpers.getField(presentation, "waitingLabel")
+        assertTrue(spinner(label).isIndeterminate)
+        assertEquals(
+            context.getString(com.shilapi.xcertplay.host.R.string.cluster_waiting_for_map),
+            label.contentDescription,
+        )
     }
 
-    private fun spinner(view: android.view.View): android.widget.ProgressBar =
-        (view as android.view.ViewGroup).getChildAt(0) as android.widget.ProgressBar
+    private fun spinner(view: android.view.View): android.widget.ProgressBar {
+        fun find(v: android.view.View): android.widget.ProgressBar? {
+            if (v is android.widget.ProgressBar) return v
+            if (v !is android.view.ViewGroup) return null
+            for (i in 0 until v.childCount) find(v.getChildAt(i))?.let { return it }
+            return null
+        }
+        return requireNotNull(find(view)) { "waiting overlay missing ProgressBar" }
+    }
 
     private fun withMeasuredPresentation(block: (ClusterMapPresentation) -> Unit) {
         val original = android.os.Build.FINGERPRINT

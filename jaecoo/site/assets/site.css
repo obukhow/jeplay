@@ -557,6 +557,125 @@ a:hover {
   background: #050a10;
 }
 
+.utility-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.utility-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-decoration: none;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(8, 16, 24, 0.55);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.28);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.utility-card:hover {
+  color: var(--text);
+  border-color: rgba(62, 207, 193, 0.45);
+  transform: translateY(-2px);
+}
+
+.utility-shot {
+  position: relative;
+  display: block;
+}
+
+.utility-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: center top;
+  background: #0c111b;
+}
+
+.utility-shot .utility-app-icon {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  width: 64px;
+  height: 64px;
+  aspect-ratio: 1;
+  border-radius: 16px;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+  object-fit: cover;
+}
+
+.utility-card h3 {
+  margin: 16px 18px 6px;
+  font-size: 1.15rem;
+  font-weight: 650;
+}
+
+.utility-card p {
+  margin: 0 18px 18px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.utility-title {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.utility-title img {
+  width: 72px;
+  height: 72px;
+  flex: none;
+  border-radius: 18px;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.35);
+}
+
+.utility-prose {
+  max-width: 46rem;
+  color: var(--muted);
+}
+
+.utility-prose p {
+  margin: 0 0 14px;
+}
+
+.usage {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  margin: 8px 0 12px;
+}
+
+.usage figure {
+  margin: 0;
+}
+
+.usage img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: #0c111b;
+}
+
+.usage figcaption {
+  margin-top: 10px;
+  color: var(--muted);
+  max-width: 46rem;
+}
+
+.usage figcaption strong {
+  color: var(--text);
+  font-weight: 650;
+}
+
 .photo-lightbox-close {
   position: absolute;
   top: 10px;
@@ -1220,7 +1339,8 @@ footer {
 }
 
 @media (max-width: 860px) {
-  .feature-list {
+  .feature-list,
+  .utility-grid {
     grid-template-columns: 1fr;
   }
 

@@ -22,17 +22,22 @@ import com.desaysv.ivi.vdb.event.id.carlan.bean.VDNaviDisplayCluster
  * Tell the Desay instrument that JePlay has a cluster map, so the meter stops showing
  * «карт нет».
  *
- * Protocol (OEM-like — do not invent WELL↔FULL from the wheel SMS key):
+ * Protocol:
  * - Subscribe CarLan [VDNaviAreaDisplay.EVENT_ID] (721705) when it reaches the app.
- * - Subscribe CabinLan `CABIN_LAN_MSG_COMMON` (1114113): circle → QNX JSON
+ * - Prefer CabinLan `CABIN_LAN_MSG_COMMON` (1114113): circle → QNX JSON
  *   `{"RequestNaviAreaDisplay":9|10}` (721705 often never arrives).
+ * - CabinLan is a system ServiceManager binder; SELinux often denies `find` for
+ *   untrusted_app installs — then fall back to Desay SMS circle LONG_PRESS invent-toggle
+ *   (only while CarPlay owns the well/full slot).
  * - After ~400 ms answer with [VDNaviDisplayCluster] (721699) + [VDNaviDisplayArea] (721702)
- *   echoing the **requested** area, then notify the host to apply WELL/FULL.
+ *   echoing the **requested** (or SMS-toggled) area, then notify the host to apply WELL/FULL.
  * - Keep announcing while the cluster Presentation / stream 111 is up.
  */
 object JaecooClusterNaviPresence {
     private const val TAG = "DiPlay-JaecooNavi"
     private const val RETRY_MILLIS = 3_000L
+    /** SELinux often permanently denies CabinLan to untrusted_app — retry rarely. */
+    private const val CABIN_LAN_DENIED_RETRY_MILLIS = 60_000L
     /** Match the local HUD reference APK: answer area requests after a short delay. */
     private const val AREA_ANSWER_DELAY_MS = 400L
     private const val IVDBUS_NOTIFY_DESCRIPTOR = "com.desaysv.ivi.vdb.IVDBusNotify"
@@ -71,6 +76,9 @@ object JaecooClusterNaviPresence {
     private var cabinSubscribed = false
     private var cabinNotifyStub: NotifyStub? = null
     private var cabinDeath: IBinder.DeathRecipient? = null
+    /** True after ServiceManager find failed (typical SELinux deny for data-app installs). */
+    private var cabinLanDenied = false
+    private var cabinLanDeniedLogged = false
     private var clusterMapShown = false
     private var announced = false
     private var lastArea: Int = AREA_WELL
@@ -106,9 +114,12 @@ object JaecooClusterNaviPresence {
         }
         ensureBoundLocked()
         ensureCabinLanLocked()
-        // Proactive announce — the instrument often asks only once, and Desay may
-        // already be in a map slot with no new 721705 after JePlay connects.
-        publishPresenceLocked(available = true, area = lastArea, force = true)
+        // Only claim «карта есть» once a CarPlay (or other) map window is actually
+        // shown. Proactive announce made QNX wait on JePlay for every circle press
+        // even with the early stub — and a wrong-area re-ack froze the meter.
+        if (clusterMapShown || lastAvailable) {
+            publishPresenceLocked(available = true, area = lastArea, force = true)
+        }
     }
 
     fun stop() = synchronized(lock) { stopLocked() }
@@ -123,7 +134,9 @@ object JaecooClusterNaviPresence {
 
     private fun stopLocked() {
         handler.removeCallbacks(answerArea)
+        handler.removeCallbacks(ackWithoutToggle)
         pendingArea = null
+        pendingAckArea = null
         if (announced || lastAvailable) {
             publishPresenceLocked(available = false, area = lastArea, force = true)
         }
@@ -148,6 +161,8 @@ object JaecooClusterNaviPresence {
         cabinSubscribed = false
         cabinNotifyStub = null
         cabinBinder = null
+        cabinLanDenied = false
+        cabinLanDeniedLogged = false
         handler.removeCallbacksAndMessages(null)
         val ctx = app
         if (ctx != null && (binder != null || binding)) {
@@ -182,8 +197,86 @@ object JaecooClusterNaviPresence {
     }
 
     /**
+     * True when CabinLan `1114113` is subscribed — SMS invent-toggle must stay off to avoid
+     * racing a real RequestNaviAreaDisplay echo.
+     */
+    fun cabinLanListening(): Boolean = synchronized(lock) { cabinSubscribed }
+
+    /**
+     * Steering-wheel circle (Desay SMS KEYCODE_PLAY_OR_PAUSE long-press).
+     * QNX already asked for the other slot via CabinLan; when JePlay cannot hear that
+     * (SELinux / missing 721705), answer the toggle locally so the meter does not hang.
+     *
+     * Only when [allowed]: CarPlay map currently owns the well or full slot — invent
+     * WELL↔FULL. When not allowed (trip counter / early stub), still **re-ack** the
+     * current area after [AREA_ANSWER_DELAY_MS] so QNX does not freeze, without
+     * inventing the opposite slot or notifying the layout listener.
+     * Prefer the Presentation's remembered slot over [lastArea] when they disagree.
+     */
+    fun onCircleMapMode(presentationIsWell: Boolean? = null, allowed: Boolean = true) {
+        val pair = synchronized(lock) {
+            if (app == null) return@synchronized null
+            val previous = when (presentationIsWell) {
+                true -> AREA_WELL
+                false -> AREA_FULL
+                null -> lastArea
+            }
+            val next = if (previous == AREA_FULL) AREA_WELL else AREA_FULL
+            next to previous
+        } ?: return
+        val (target, was) = pair
+        if (!allowed) {
+            // Live DesaySV: QNX already sent RequestNaviAreaDisplay=<toggle target>.
+            // Re-acking lastArea (e.g. 9 when QNX asked 10) leaves the meter frozen.
+            // Publish the toggle target without moving our Presentation layout.
+            Log.i(TAG, "circle map mode not allowed — re-ack toggle area=$target (was $was, no layout)")
+            scheduleAckWithoutToggle(target)
+            return
+        }
+        if (cabinLanListening()) {
+            Log.i(TAG, "circle map mode ignored (CabinLan listening — wait for echo)")
+            return
+        }
+        Log.i(TAG, "circle map mode (SMS fallback) → area=$target (was $was)")
+        onAreaRequest(target)
+    }
+
+    private var pendingAckArea: Int? = null
+
+    private val ackWithoutToggle = Runnable {
+        synchronized(lock) {
+            if (app == null) return@Runnable
+            val area = pendingAckArea ?: lastArea
+            pendingAckArea = null
+            val available = lastAvailable || clusterMapShown
+            // Force the 721699 + 721702 pair QNX waits for after circle / RequestNaviAreaDisplay.
+            // Do not call onAreaLayout — that would move the Presentation / steal non-map well content.
+            publishPresenceLocked(available = available, area = area, force = true)
+            if (!available) publishAreaResultLocked(area)
+            Log.i(TAG, "circle re-ack published area=$area available=$available (no layout toggle)")
+        }
+    }
+
+    private fun scheduleAckWithoutToggle(area: Int) {
+        synchronized(lock) {
+            if (app == null) return
+            pendingAckArea = area
+        }
+        handler.removeCallbacks(ackWithoutToggle)
+        handler.removeCallbacks(answerArea)
+        handler.postDelayed(ackWithoutToggle, AREA_ANSWER_DELAY_MS)
+    }
+
+    private fun publishAreaResultLocked(area: Int): Boolean {
+        val displayArea = VDNaviDisplayArea()
+        displayArea.setNaviDisplayArea(area)
+        displayArea.setNaviDisplayAreaResult("true")
+        return client.publish(VDNaviDisplayArea.createEvent(displayArea))
+    }
+
+    /**
      * Instrument asked for a navi area (CarLan 721705 or CabinLan JSON).
-     * Echo that area — do not invent a toggle from the wheel SMS key.
+     * Echo that area when known; SMS invent-toggle uses [onCircleMapMode] instead.
      */
     fun onAreaRequest(requestArea: Int) {
         if (!isHandledNaviArea(requestArea)) {
@@ -219,7 +312,24 @@ object JaecooClusterNaviPresence {
     /** Test hook: run a pending delayed answer immediately. */
     internal fun flushPendingAreaAnswerForTest() {
         handler.removeCallbacks(answerArea)
-        answerArea.run()
+        handler.removeCallbacks(ackWithoutToggle)
+        if (pendingAckArea != null) ackWithoutToggle.run()
+        else answerArea.run()
+    }
+
+    /**
+     * Recovery when QNX froze waiting for an area answer (circle long-press without
+     * CabinLan/SMS response). Publishes FULL then WELL via the normal answer path.
+     */
+    fun unfreezeMeter(preferredArea: Int = AREA_FULL) {
+        val first = if (isHandledNaviArea(preferredArea)) preferredArea else AREA_FULL
+        Log.i(TAG, "unfreezeMeter first=$first then=$AREA_WELL")
+        onAreaRequest(first)
+        handler.postDelayed({
+            flushPendingAreaAnswerForTest()
+            onAreaRequest(AREA_WELL)
+            handler.postDelayed({ flushPendingAreaAnswerForTest() }, AREA_ANSWER_DELAY_MS)
+        }, AREA_ANSWER_DELAY_MS)
     }
 
     /** Parse CabinLan `CABIN_LAN_MSG_COMMON` JSON content for the area request. */
@@ -247,10 +357,7 @@ object JaecooClusterNaviPresence {
 
         var areaOk = true
         if (available) {
-            val displayArea = VDNaviDisplayArea()
-            displayArea.setNaviDisplayArea(area)
-            displayArea.setNaviDisplayAreaResult("true")
-            areaOk = client.publish(VDNaviDisplayArea.createEvent(displayArea))
+            areaOk = publishAreaResultLocked(area)
             val digital = VDNaviDigitalInfo()
             digital.setNaviStatus(STATUS_AVAILABLE)
             client.publish(VDNaviDigitalInfo.createEvent(digital))
@@ -297,19 +404,31 @@ object JaecooClusterNaviPresence {
 
     private fun ensureCabinLanLocked() {
         if (cabinBinder != null) {
+            cabinLanDenied = false
             ensureCabinSubscribedLocked()
             return
         }
         val remote = serviceManagerBinder(CABIN_LAN_SERVICE)
         if (remote == null) {
-            Log.w(TAG, "CabinLan ServiceManager binder missing; will retry")
+            cabinLanDenied = true
+            if (!cabinLanDeniedLogged) {
+                cabinLanDeniedLogged = true
+                Log.w(
+                    TAG,
+                    "CabinLan ServiceManager binder missing (SELinux find deny for " +
+                        "untrusted_app is expected) — SMS circle LONG_PRESS fallback active; " +
+                        "retry every ${CABIN_LAN_DENIED_RETRY_MILLIS / 1000}s",
+                )
+            }
             handler.postDelayed({
                 synchronized(lock) {
                     if (app != null && cabinBinder == null) ensureCabinLanLocked()
                 }
-            }, RETRY_MILLIS)
+            }, CABIN_LAN_DENIED_RETRY_MILLIS)
             return
         }
+        cabinLanDenied = false
+        cabinLanDeniedLogged = false
         val recipient = IBinder.DeathRecipient {
             synchronized(lock) {
                 cabinBinder = null

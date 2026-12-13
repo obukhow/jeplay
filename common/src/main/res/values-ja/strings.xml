@@ -467,7 +467,7 @@
     <string name="your_maps_music_and_conversations_carplay_right_here_on_yo">地図も音楽も会話も。\n車の画面でCarPlayを楽しめます。</string>
     <string name="your_phone_your_drive">いつものiPhoneを、車でも。</string>
     <string name="your_report_was_saved_to_the_selected_location">選択した場所にレポートを保存しました</string>
-    <string name="cluster_waiting_for_map">DiPlay · CarPlayの地図を待っています</string>
+    <string name="cluster_waiting_for_map">接続を待っています</string>
     <string name="option_size_large">大</string>
     <string name="option_size_medium">中</string>
     <string name="option_size_small">小</string>

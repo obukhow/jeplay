@@ -827,6 +827,8 @@ class CarPlayHostActivity : ComponentActivity() {
         getSystemService(android.hardware.display.DisplayManager::class.java)
             ?.registerDisplayListener(clusterDisplayListener, mainHandler)
         JaecooClusterMeter.start(this) { onJaecooClusterLayout() } // JAECOO
+        // JAECOO: take over display #2 from the home stub before CarPlay stream 111 arrives.
+        ensureClusterPresentation()
         initializeSessionLog()
         lastConfiguration = Configuration(resources.configuration)
         darkMode = savedInstanceState?.getBoolean("carplay_night_active")
@@ -1324,6 +1326,7 @@ class CarPlayHostActivity : ComponentActivity() {
             return
         }
         if (clusterPresentation != null) {
+            JaecooClusterPlaceholder.onCarPlayClusterShown() // JAECOO: keep stub from recreating
             syncClusterMusicWindow()
             // Re-apply well shift after CarPlay reconnect — Desay will not restate the slot.
             JaecooClusterMeter.relayout(this) // JAECOO
@@ -1333,6 +1336,8 @@ class CarPlayHostActivity : ComponentActivity() {
             appendLog("Cluster map: no cluster projection display among ${ClusterMapPresentation.describeDisplays(this)}")
             return
         }
+        // JAECOO: drop the pre-CarPlay waiting stub so only one Presentation owns display #2.
+        JaecooClusterPlaceholder.onCarPlayClusterShown()
         val presentation = ClusterMapPresentation(this, display, theme) { surface -> runOnUiThread { onClusterSurface(surface) } }
         // The system dismisses a presentation when its display goes away; allow a new one on resume.
         presentation.setOnDismissListener {
@@ -1355,6 +1360,7 @@ class CarPlayHostActivity : ComponentActivity() {
         } catch (error: RuntimeException) {
             Log.w(ClusterMapPresentation.TAG, "cluster presentation failed", error)
             appendLog("Cluster map: presentation failed ${error.javaClass.simpleName}: ${error.message}")
+            JaecooClusterPlaceholder.onCarPlayClusterGone() // JAECOO
         }
     }
 
@@ -1481,6 +1487,7 @@ class CarPlayHostActivity : ComponentActivity() {
         presentations.forEach { runCatching { it.dismiss() } }
         com.shilapi.xcertplay.hud.BydNavigationOutputs.setClusterMapShown(false)
         controller?.setDashboardMapOutputVisible(false)
+        JaecooClusterPlaceholder.onCarPlayClusterGone() // JAECOO: allow home stub again
     }
 
     private fun onClusterSurface(surface: Surface?) {

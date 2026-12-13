@@ -22,9 +22,7 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
 import android.view.TextureView
-import android.content.res.ColorStateList
 import android.widget.FrameLayout
-import android.widget.ProgressBar
 import com.shilapi.xcertplay.airplay.CarPlayClusterDisplay
 import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.hud.ClusterTurnGuidance
@@ -134,16 +132,8 @@ internal class ClusterMapPresentation(
             map.addView(surfaceView, videoParams)
             videoView = surfaceView
         }
-        val waitingColor = if (dark) Color.WHITE else Color.DKGRAY
-        val density = context.resources.displayMetrics.density
-        waitingLabel = FrameLayout(context).apply {
-            if (plan == null) setBackgroundColor(placeholder)
-            addView(ProgressBar(context).apply {
-                isIndeterminate = true
-                indeterminateTintList = ColorStateList.valueOf(waitingColor)
-                contentDescription = context.getString(R.string.cluster_waiting_for_map)
-            }, FrameLayout.LayoutParams((40 * density).toInt(), (40 * density).toInt(), Gravity.CENTER))
-        }
+        // JAECOO: branded map + JePlay mark while stream 111 is absent (stub and pre-stream).
+        waitingLabel = JaecooClusterWaitingOverlay.create(context)
         map.addView(waitingLabel, FrameLayout.LayoutParams(videoParams))
         root.addView(map, FrameLayout.LayoutParams(-1, -1))
         turnCardView = ClusterTurnCardView(context).apply { visibility = View.GONE }

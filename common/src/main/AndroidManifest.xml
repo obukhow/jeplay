@@ -77,6 +77,14 @@
         </intent>
     </queries>
     <application>
+        <!-- ADB: am broadcast -a com.shilapi.xcertplay.action.UNFREEZE_CLUSTER -f 0x01000000 -->
+        <receiver
+            android:name="com.shilapi.xcertplay.ClusterUnfreezeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.shilapi.xcertplay.action.UNFREEZE_CLUSTER" />
+            </intent-filter>
+        </receiver>
         <provider
             android:name="com.shilapi.xcertplay.CrashRecordInstaller"
             android:authorities="${applicationId}.crash-record"

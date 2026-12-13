@@ -51,19 +51,26 @@ Bundle {
 }
 ```
 
-Useful cmd IDs seen in OEM models (not all verified live with a write):
+Verified from decompiled SVHvac ChairModel / HvacModel write paths
+(readback via IVDBus.get on the car still being exercised in-app):
 
-| Module | CMD_ID | Meaning (from OEM model usage) |
-|--------|--------|--------------------------------|
+| Module | CMD_ID | Meaning |
+|--------|--------|---------|
 | 327690 HVAC | 9 / 1 | Power on |
 | 327690 HVAC | 9 / 2 | Power off |
-| 327690 HVAC | 12 | Temperature set |
-| 327690 HVAC | 10 | Fan / related |
+| 327690 HVAC | **10** | Temperature **step index** (not °C). Whole-degree: °C = 15 + step (0…16; OEM LO/HI via 0/15/16). Half-degree: °C = 15.5 + step×0.5 |
+| 327690 HVAC | **12** | Fan / wind speed (`onWindSpeedStatus`) |
 | 327690 HVAC | 1 | AC toggle (values 1/2) |
 | 327690 HVAC | 4 | AC-related pulse |
-| 327681 CAR_SETTING | 93–96, 139, 141, 142, 144 | Seat heat/vent levels 0–3 |
+| 327681 CAR_SETTING | **93** | Front left **vent** (was wrongly labeled heat in the first map) |
+| 327681 CAR_SETTING | **94** | Front right **vent** |
+| 327681 CAR_SETTING | **95** | Front left **heat** |
+| 327681 CAR_SETTING | **96** | Front right **heat** |
+| 327681 CAR_SETTING | 139 / 141 | Rear left / right **heat** |
+| 327681 CAR_SETTING | 142 / 144 | Rear left / right **vent** |
 
-Seat heat/vent lives mainly on **`MODULE_CAR_SETTING = 327681`**, not only on HVAC.
+Seat heat/vent lives on **`MODULE_CAR_SETTING = 327681`**. Display levels 0–3.
+OEM UI writes `getNextLevel()+1` (wire often 1–4); JePlay reads 0–3 and writes the same.
 
 ### OTA / system.img inventory (pre-live)
 
@@ -95,16 +102,18 @@ with ActivityView on this firmware.
 
 When embed is unavailable:
 
-1. Bind carinfo VDB (`DesayHvacClient`, event id `327690`, payload `CMD_ID` +
-   `VALUE` int array; no Media inject).
+1. Bind carinfo VDB (`DesayHvacClient`, event id `327690` / `327681`, payload
+   `CMD_ID` + `VALUE` int array; no Media inject). **Get** via IVDBus.get for
+   readback; poll ~1s so the strip tracks the OEM curtain.
 2. Compact controls styled after SVHvac (A/C | Seat tabs, large temperature,
-   glass chips, heat pips) sized for the ~⅓ strip; carinfo cmds for power /
-   temp / fan / AC / seat heat.
+   seat silhouettes + heat/vent gear icons from SVHvac mipmaps). Temp uses
+   OEM **step** encoding (`DesayHvacTemp`).
 3. Optional “Full OEM climate” opens the system overlay via HvacService.
-4. Prune controls after in-car write verification.
+4. Seat cmd map corrected (heat ≠ vent); prune unconfirmed rear/wheel until
+   live write checks pass.
 
 ## Out of scope (first iteration)
 
 - Bottom-third landscape panel.
-- Pixel-perfect OEM curtain clone before a verified VDB map.
+- Pixel-perfect OEM curtain clone (assets are a thin subset, not a full clone).
 - Committing third-party switcher names (local notes only under `agent_docs/`).

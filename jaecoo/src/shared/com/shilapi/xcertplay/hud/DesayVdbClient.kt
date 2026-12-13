@@ -90,6 +90,20 @@ internal class DesayVdbClient(
         }
     }
 
+    /**
+     * IVDBus.get — request payload typically carries query keys; reply is a [VDEvent]
+     * or null. Used by carinfo HVAC reads (`CMD_ID` → `VALUE`).
+     */
+    fun get(event: VDEvent): VDEvent? {
+        if (publishHook != null) return null
+        synchronized(lock) {
+            app ?: return null
+            ensureBoundLocked()
+            val remote = binder ?: return null
+            return transactGet(remote, event)
+        }
+    }
+
     fun release() = synchronized(lock) {
         val ctx = app
         if (ctx != null && (binder != null || binding)) {
@@ -147,6 +161,28 @@ internal class DesayVdbClient(
         }
     }
 
+    private fun transactGet(remote: IBinder, event: VDEvent): VDEvent? {
+        val data = Parcel.obtain()
+        val reply = Parcel.obtain()
+        return try {
+            val wire = toWireEvent(event)
+            wire.createTimeMillis()
+            data.writeInterfaceToken(IVDBUS_DESCRIPTOR)
+            data.writeInt(1)
+            wire.writeToParcel(data, 0)
+            remote.transact(TRANSACTION_GET, data, reply, 0)
+            reply.readException()
+            if (reply.readInt() == 0) null
+            else VDEvent.CREATOR.createFromParcel(reply)
+        } catch (e: Exception) {
+            Log.w(TAG, "get id=${event.id} failed: ${e.message}")
+            null
+        } finally {
+            reply.recycle()
+            data.recycle()
+        }
+    }
+
     /** Wrap as inject envelope when talking to a ranged VDB service. */
     private fun toWireEvent(event: VDEvent): VDEvent {
         val min = serviceMinEventId ?: return event
@@ -167,6 +203,8 @@ internal class DesayVdbClient(
         const val IVDBUS_DESCRIPTOR = "com.desaysv.ivi.vdb.IVDBus"
         /** VDBinder InjectEventID key. */
         const val INJECT_EVENT_ID = "InjectEventID"
+        /** IVDBus.Stub.TRANSACTION_get. */
+        const val TRANSACTION_GET = 1
         /** IVDBus.Stub.TRANSACTION_set. */
         const val TRANSACTION_SET = 2
 

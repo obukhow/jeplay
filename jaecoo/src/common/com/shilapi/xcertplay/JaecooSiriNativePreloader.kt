@@ -76,6 +76,35 @@ object JaecooSiriNativePreloader {
         showChip(activity, downloading = phase != Phase.FAILED)
     }
 
+    enum class DownloadRequest {
+        ALREADY_READY,
+        IN_PROGRESS,
+        STARTED,
+    }
+
+    /**
+     * Settings button: (re)start natives + model download with the corner chip.
+     * Works even when the Hey Siri toggle is off, so components can be fetched
+     * before enabling listen. Resets a previous failure.
+     */
+    fun requestDownload(activity: Activity): DownloadRequest {
+        val app = activity.applicationContext
+        activityRef = WeakReference(activity)
+        if (SiriNativeLibStore.isReady(app) && SiriPhraseModelStore.isReady(app)) {
+            clearChip(activity)
+            phase = Phase.IDLE
+            return DownloadRequest.ALREADY_READY
+        }
+        if (phase == Phase.NATIVES || phase == Phase.MODEL) {
+            reattach(activity)
+            return DownloadRequest.IN_PROGRESS
+        }
+        phase = if (SiriNativeLibStore.isReady(app)) Phase.MODEL else Phase.NATIVES
+        showChip(activity, downloading = true)
+        runPipeline(app)
+        return DownloadRequest.STARTED
+    }
+
     /** Download without UI — setting toggle / wake start. */
     fun ensureInBackground(context: Context, onReady: (() -> Unit)? = null) {
         val app = context.applicationContext

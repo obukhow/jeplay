@@ -21,8 +21,14 @@ class DesayHvacCodesTest {
 
     @Test fun hvacAndSeatCmdIds() {
         assertEquals(9, DesayHvacCodes.HvacCmd.POWER)
-        assertEquals(12, DesayHvacCodes.HvacCmd.TEMPERATURE)
-        assertEquals(93, DesayHvacCodes.SeatCmd.FRONT_LEFT_HEAT)
-        assertEquals(94, DesayHvacCodes.SeatCmd.FRONT_RIGHT_HEAT)
+        assertEquals(10, DesayHvacCodes.HvacCmd.TEMPERATURE)
+        assertEquals(12, DesayHvacCodes.HvacCmd.FAN)
+        // Front vent 93/94, front heat 95/96 (SVHvac ChairModel write map).
+        assertEquals(93, DesayHvacCodes.SeatCmd.FRONT_LEFT_VENT)
+        assertEquals(94, DesayHvacCodes.SeatCmd.FRONT_RIGHT_VENT)
+        assertEquals(95, DesayHvacCodes.SeatCmd.FRONT_LEFT_HEAT)
+        assertEquals(96, DesayHvacCodes.SeatCmd.FRONT_RIGHT_HEAT)
+        assertEquals(139, DesayHvacCodes.SeatCmd.REAR_LEFT_HEAT)
+        assertEquals(141, DesayHvacCodes.SeatCmd.REAR_RIGHT_HEAT)
     }
 }

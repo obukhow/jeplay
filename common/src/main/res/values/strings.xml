@@ -482,7 +482,7 @@
     <string name="your_maps_music_and_conversations_carplay_right_here_on_yo">Your maps, music and conversations.\nCarPlay, right here on your car display.</string>
     <string name="your_phone_your_drive">YOUR PHONE. YOUR DRIVE.</string>
     <string name="your_report_was_saved_to_the_selected_location">Your report was saved to the selected location.</string>
-    <string name="cluster_waiting_for_map">DiPlay · waiting for the CarPlay map</string>
+    <string name="cluster_waiting_for_map">Waiting for connection</string>
     <string name="option_size_large">Large</string>
     <string name="option_size_medium">Medium</string>
     <string name="option_size_small">Small</string>
@@ -815,6 +815,8 @@
     <string name="climate_panel_oem_sheet">Full OEM climate</string>
     <string name="climate_panel_seat_driver">Driver</string>
     <string name="climate_panel_seat_passenger">Passenger</string>
+    <string name="climate_panel_seat_heat">Seat heat</string>
+    <string name="climate_panel_seat_vent">Seat ventilation</string>
     <string name="climate_panel_wheel">Wheel / front heat</string>
     <string name="main_buffered_audio">Buffered music (experimental)</string>
     <string name="main_buffered_audio_description">Apps that support it, such as Apple Music, send up to about two minutes of music ahead, so short Wi-Fi gaps are not heard. Other apps keep the normal stream. Reconnects CarPlay.</string>
@@ -1019,6 +1021,10 @@
     <string name="siri_native_preload_chip">Hey Siri components…</string>
     <string name="siri_native_preload_chip_model">Speech model…</string>
     <string name="siri_native_preload_chip_failed">Hey Siri download failed · Tap to retry</string>
+    <string name="settings_jaecoo_siri_download_components">Download voice recognition components</string>
+    <string name="settings_jaecoo_siri_download_started">Downloading voice recognition components…</string>
+    <string name="settings_jaecoo_siri_download_in_progress">Download already in progress</string>
+    <string name="settings_jaecoo_siri_download_ready">Voice recognition components are already installed</string>
     <string name="settings_fce_cluster_guidance">Guidance in the FCE cluster (experimental)</string>
     <string name="settings_fce_cluster_guidance_description">Shows CarPlay arrows and the next-turn distance in the instrument cluster’s navigation view on FCE head units, by writing to the head unit’s vehicle service. Tested on one car only; turn it off if the cluster behaves unexpectedly.</string>
     <string name="settings_cluster_music">Music on cluster (experimental)</string>
