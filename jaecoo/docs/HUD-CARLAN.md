@@ -20,7 +20,7 @@ iAP2 0x5201 / 0x5202 / 0x5204
 | 721700 | `VDNaviTotalInfo` | Route remaining m / time left / ETA (`HH:mm`) from iAP2 `0x5201` 0x05–0x07 — **opt-in**, off by default |
 | 721701 | `VDNaviDigitalInfo` | 0 idle / **3** guiding / **4** present |
 | 721697 | `VDNaviLaneInfo` | Lane strip |
-| 721699 / 721702 / 721705 | display cluster/area | «карта есть» — [CLUSTER-WELL.md](CLUSTER-WELL.md) |
+| 721699 / 721702 / 721705 | display cluster/area | «карта есть» — [CLUSTER-WELL.md](CLUSTER-WELL.md). `721705` arrives only on ordinary `IVDBus.subscribe` / `IVDBusCallback`; CarLan `subscribeCustomizedEvent` returns success and delivers nothing. |
 
 Fallback: `AUTONAVI_STANDARD_BROADCAST_SEND`. Stock Desay CarPlay does **not**
 publish HUD events (no toggle left off) — HUD is a JePlay feature.

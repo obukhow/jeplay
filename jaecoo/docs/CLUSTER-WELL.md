@@ -17,7 +17,9 @@ The instrument decides what a long press means in the selected widget. JePlay
 does not subscribe to SMS key 26 or map gestures. It follows **721705** and
 applies the result directly, without broadcasting a second slot change.
 The Desay display fallback accepts a named cluster or an 8:3 HDMI panel
-(`HDMI Screen`, 1920×720 on J8), not an arbitrary passenger screen.
+(`HDMI Screen` / `Экран HDMI`, 1920×720 on J8, `displayId=2`), not an
+arbitrary passenger screen or a 1080p HDMI panel. The cluster Presentation is
+`FLAG_NOT_FOCUSABLE`.
 
 Code: `DesayClusterBus`, `JaecooClusterMapPolicy`, `JaecooClusterNaviPresence`.
 `JaecooClusterNaviPresenceTest` exercises the Binder transactions in both directions.
@@ -127,24 +129,45 @@ Not a package whitelist. Handshake in `JaecooClusterNaviPresence`:
 
 ### Circle WELL↔FULL
 
+The steering-wheel circle is owned by the instrument. A long press on a well
+activity is a system event: the instrument asks the meter, and a navigator that
+only listens to `desay.broadcast.map.meter.interaction` can expand or shrink
+without joining CarLan. A CarLan client that claims `DisplayCluster=true` and
+then misses the next `721705` leaves QNX waiting, which freezes the cluster.
+
 CarLan translates CabinLan message type 8196, subtype 1 into `publish(721705)`.
 `IVDBus.subscribe` (transaction **3**, event ID array, PID, package, callback)
 registers for this publication. The service calls `IVDBusCallback.onVDBusNotify`
 (one-way **2**). Unregister with the same callback and an empty array. The SMS
-`subscribeCustomizedEvent` path (transaction **4**) returns success on CarLan
-but its handler is empty. No direct CabinLan access is required.
+`subscribeCustomizedEvent` path (transaction **4**, `IVDBusNotify`) returns
+success on CarLan, but `onSubscribeCustomizedEvent` is empty, so **721705 never
+arrives**. That was the freeze: the old client logged a successful subscribe,
+while the cabin dispatcher still showed `RequestNaviAreaDisplay`.
 
-- **9** = WELL, **10** = FULL. After 400 ms answer `721702` then `721699` via
-  the subscribed binder. Leave `721701` to guidance. With no CarPlay map the
-  response is negative and no window opens.
+CabinLan `1114113` / `CABIN_LAN_MSG_COMMON` carries the same JSON. Finding that
+service through `ServiceManager` is SELinux-denied for an untrusted app, so
+JePlay does not use it. No direct CabinLan access is required once CarLan
+delivers `721705`.
+
+- **9** = WELL, **10** = FULL. After 400 ms answer `721702` then `721699` on
+  the same subscribed binder. Leave `721701` to guidance. With no CarPlay map
+  the response is negative and no window opens.
 - A duplicate does not extend the delay. Ignore same-area echoes within 500 ms
   of answering. A newer request supersedes an older one.
 - **1** leaves navigation. Cancel the pending answer and hide the map; never
   echo `1` as a map area. Unknown areas also cancel pending work.
 - `close_all_variants`, window replacement and disconnect invalidate pending work.
   Detaching the last owner releases a previously announced map.
+- Do not invent WELL↔FULL from SMS `KEYCODE_PLAY_OR_PAUSE` (26). Do not mirror
+  the meter broadcast. Do not overwrite HUD guidance with `721701`.
 - The manual recovery command may send only one area for an owned window.
   It never overrides a pending instrument request or toggles the layout.
+
+Parked confirmation on J8 (2026-12-19, serial `28cb3585`): after the ordinary
+subscribe, logcat showed `CarLan subscribe [721705] via IVDBusCallback`, then
+`9 → WELL`, `10 → FULL`, `9 → WELL`, `1 → HIDDEN`, and WELL/FULL again, with
+`areaOk=true clusterOk=true`. The well map opened fullscreen without a freeze,
+and another well widget stayed uncovered.
 
 Install on Chery: `jaecoo/install-via-session.sh` (LocalInstall).
 
@@ -190,6 +213,7 @@ detect or disable peer HUD packages.
 - [Remote debug — CarLan display](5fe6f05b-6b3c-47a4-be30-6e0d596850e0)
 - [Well after reconnect / shift](a789b4e8-3e07-4a0c-aadf-8c28adbe1675)
 - Cluster freeze / circle WELL↔FULL (this thread, 2026-11-30) → v0.2.21.72–.73
+- [Cluster subscribe and circle WELL↔FULL](18ccd3ce-6568-4af1-9649-6ca017e8436f)
 
 ## Open / historical experiments (superseded by the protocol above)
 
@@ -215,5 +239,9 @@ detect or disable peer HUD packages.
 - [x] Circle SMS must not publish 721702 / FULL→WELL when CabinLan denied (OEM
   navi never joins handshake; our publishes spawn unheard QNX asks) — v0.2.21.98.
   Meter mirror scoped to JePlay package so OEM navi is not driven.
+- [x] CarLan `subscribeCustomizedEvent` returns success and delivers no `721705`.
+  Subscribe `[721705]` with `IVDBus.subscribe` / `IVDBusCallback`, answer
+  `721702` then `721699`, and stop inventing the circle from SMS — confirmed on
+  the parked car, shipped in v0.2.21.99.
 - [ ] Harden dual-HUD coexistence (or document “disable peer HUD”) if users keep
       another CarLan presence app installed alongside JePlay.

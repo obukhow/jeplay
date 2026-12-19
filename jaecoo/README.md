@@ -144,8 +144,9 @@ Roundabout: exits 1–4 → directional `22/23/21/24` (RHD); exits 5–10 → nu
    Route remaining / ETA (`721700`) is a separate experimental toggle, **off** by
    default (suspected fight with turn hints). Cluster «карта есть»:
    `JaecooClusterNaviPresence` answers CarLan `721705` with `721702` then `721699`.
-   WELL↔FULL follows CarLan
-   `RequestNaviAreaDisplay` (echo area) — see [docs/CLUSTER-WELL.md](docs/CLUSTER-WELL.md).
+   Subscribe with ordinary `IVDBus.subscribe`; CarLan `subscribeCustomizedEvent`
+   returns success and never delivers the area request. WELL↔FULL follows
+   `RequestNaviAreaDisplay` — see [docs/CLUSTER-WELL.md](docs/CLUSTER-WELL.md).
 2. **Built-in Jaecoo SoftAP** — Connection setup mode that starts the head-unit SoftAP
    like DriveLabs wifihelper / OEM Desay CarPlay: broadcast
    `com.desay.systemui.set_ap_status` + reflective `setWifiApEnabled` (no hotspot UI,
