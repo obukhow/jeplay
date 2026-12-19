@@ -391,7 +391,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         rememberLaunchAppearance()
         languagePreferenceAtCreate = AppLocale.preference(this)
         com.shilapi.xcertplay.hud.BydNavigationOutputs.onAppOpened(applicationContext)
-        // JAECOO: SMS circle before CarPlay — otherwise QNX freezes waiting for area answer.
+        // JAECOO: pre-bind SMS for VR and call keys.
         JaecooDesayWheelGuard.ensure(applicationContext)
         PhoneAudioRoute.attach(applicationContext)
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -443,7 +443,7 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 else { isEnabled = false; onBackPressedDispatcher.onBackPressed(); isEnabled = true }
             }
         })
-        // JAECOO: occupy display #2 before CarPlay so well / circle do not freeze the meter.
+        // JAECOO: prepare meter listeners without opening a window on display #2.
         JaecooClusterPlaceholder.ensure(this)
     }
 
@@ -4701,6 +4701,36 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             },
             matchButton(10, 56),
         )
+        // Always-visible status under the button (corner chip alone was easy to miss).
+        val density = resources.displayMetrics.density
+        val statusSpinner = ProgressBar(this).apply {
+            isIndeterminate = true
+            indeterminateTintList = ColorStateList.valueOf(ACCENT)
+            val size = (18 * density).toInt()
+            layoutParams = LinearLayout.LayoutParams(size, size)
+            visibility = View.GONE
+        }
+        val statusLabel = TextView(this).apply {
+            setTextColor(MUTED)
+            textSize = 14f
+            maxLines = 2
+        }
+        card.addView(
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(0, dp(8), 0, 0)
+                addView(statusSpinner)
+                addView(statusLabel, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = dp(10)
+                })
+            },
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        JaecooSiriNativePreloader.bindSettingsStatus(statusLabel, statusSpinner)
     }
 
     /** Steering-wheel keys for the dashboard map zoom and the CarPlay joystick: the switches, the key service and the keys. */
@@ -6274,7 +6304,6 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             intent.getIntExtra("area", com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.AREA_FULL),
         )
         android.util.Log.i("DiPlay-ClusterUnfreeze", "activity unfreeze area=$area")
-        com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.start(applicationContext)
         com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.unfreezeMeter(area)
     }
 

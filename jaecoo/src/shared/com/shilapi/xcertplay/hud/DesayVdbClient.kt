@@ -139,7 +139,7 @@ internal class DesayVdbClient(
         }
     }
 
-    private fun transactPublish(remote: IBinder, event: VDEvent): Boolean {
+    internal fun transactPublish(remote: IBinder, event: VDEvent): Boolean {
         val data = Parcel.obtain()
         val reply = Parcel.obtain()
         return try {
@@ -149,7 +149,7 @@ internal class DesayVdbClient(
             data.writeInt(1)
             wire.writeToParcel(data, 0)
             // IVDBus.TRANSACTION_set — clients have no direct publish; inject or onSet.
-            remote.transact(TRANSACTION_SET, data, reply, 0)
+            check(remote.transact(TRANSACTION_SET, data, reply, 0))
             reply.readException()
             true
         } catch (e: Exception) {

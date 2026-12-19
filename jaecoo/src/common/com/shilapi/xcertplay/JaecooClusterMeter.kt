@@ -12,6 +12,7 @@ import android.util.Log
 import android.view.Gravity
 import android.view.Window
 import android.view.WindowManager
+import com.shilapi.xcertplay.hud.JaecooClusterNaviPresence
 import com.shilapi.xcertplay.hud.JaecooSettings
 
 /**
@@ -65,11 +66,7 @@ internal object JaecooClusterMeter {
     private var onChange: (() -> Unit)? = null
     private var registered = false
     private val presentations = ArrayList<ClusterMapPresentation>()
-    /**
-     * Presentations that count as “CarPlay owns the map slot” for the steering-wheel circle.
-     * The early waiting stub attaches without joining this set, so LONG_PRESS does not invent
-     * WELL↔FULL and kick out a trip counter (or other non-map well content).
-     */
+    /** Only real CarPlay windows can accept a map-area request. */
     private val carPlayPresentations = ArrayList<ClusterMapPresentation>()
     private val probeHandler = Handler(Looper.getMainLooper())
     @Volatile private var probeWellUntilElapsed = 0L
@@ -86,6 +83,7 @@ internal object JaecooClusterMeter {
             val area = intent.getIntExtra(EXTRA_MAP_AREA, 1)
             val status = intent.getIntExtra(EXTRA_MAP_STATUS, 0)
             val closeAll = intent.getBooleanExtra(EXTRA_CLOSE_ALL, false)
+            if (closeAll) JaecooClusterNaviPresence.cancelRequests()
             val next = layoutOf(area, status, closeAll)
             Log.i(ClusterMapPresentation.TAG, "meter map_area=$area map_status=$status close_all=$closeAll -> $next")
             val changed = next != layout
@@ -93,11 +91,8 @@ internal object JaecooClusterMeter {
             // Always re-apply: CarPlay reconnect / surface churn can drop the content offset
             // while Desay still considers the slot unchanged (no new broadcast).
             presentations.toList().forEach { apply(it) }
-            // Keep the instrument «карта есть» handshake in sync with the Desay slot.
-            com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.onMeterSlot(
-                available = next != Layout.HIDDEN,
-                full = next == Layout.FULL,
-            )
+            // Do not claim/yield «карта есть» from meter alone — 721705 echo owns that.
+            // close_all still hides the Presentation via layout HIDDEN above.
             if (changed) onChange?.invoke()
         }
     }
@@ -108,7 +103,6 @@ internal object JaecooClusterMeter {
         appContext = app
         // Desay only broadcasts when the slot changes. After reconnect / process death the
         // instrument may already be in the well with no new event — restore the last one.
-        // Desay only rebroadcasts on change; persist the last slot in prefs.
         val hadLayout = layout != null
         if (layout == null) restore(app)
         if (!registered) {
@@ -121,11 +115,9 @@ internal object JaecooClusterMeter {
             }
             registered = true
         }
-        // Circle / 721705 often never yields a meter broadcast — apply WELL↔FULL from the
-        // CarLan area answer so the Presentation tracks the instrument request.
-        // Re-bind every start(): Presence.stop() used to clear the listener on session
-        // recycle and leave circle answers without a Presentation update.
+        // The map window can survive HUD resets and wireless controller replacements.
         bindAreaLayoutListener(app)
+        if (JaecooClusterPlaceholder.shouldShow(app)) JaecooClusterNaviPresence.start(app)
         // Re-apply after restore / host re-bind so a surviving Presentation picks up the slot.
         if (!hadLayout || presentations.isNotEmpty()) {
             presentations.toList().forEach { apply(it) }
@@ -140,10 +132,9 @@ internal object JaecooClusterMeter {
         val app = context.applicationContext
         appContext = app
         val next = when (area) {
-            com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.AREA_FULL -> Layout.FULL
-            com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.AREA_WELL,
-            com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.AREA_WELL_ALT,
-            -> Layout.WELL
+            JaecooClusterNaviPresence.AREA_FULL -> Layout.FULL
+            JaecooClusterNaviPresence.AREA_WELL -> Layout.WELL
+            JaecooClusterNaviPresence.AREA_CLOSED -> Layout.HIDDEN
             else -> return
         }
         val changed = next != layout
@@ -168,7 +159,7 @@ internal object JaecooClusterMeter {
     fun stop() {
         probeHandler.removeCallbacks(endProbe)
         probeWellUntilElapsed = 0L
-        com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.setAreaLayoutListener(null)
+        JaecooClusterNaviPresence.setAreaLayoutListener(null)
         val app = appContext
         if (registered && app != null) {
             runCatching { app.unregisterReceiver(receiver) }
@@ -179,6 +170,7 @@ internal object JaecooClusterMeter {
         presentations.clear()
         carPlayPresentations.clear()
         layout = null
+        JaecooClusterNaviPresence.stop()
     }
 
     fun probingWell(): Boolean = SystemClock.elapsedRealtime() < probeWellUntilElapsed
@@ -211,29 +203,25 @@ internal object JaecooClusterMeter {
 
     /**
      * @param forCarPlay true when [CarPlayHostActivity] owns this window (stream 111 / real map).
-     *   false for the pre-CarPlay waiting stub — keeps layout/Presence ready without claiming
-     *   the circle WELL↔FULL invent-toggle.
+     *   A waiting window must not claim a map.
      */
     fun attach(presentation: ClusterMapPresentation, forCarPlay: Boolean = true) {
         if (presentation !in presentations) presentations.add(presentation)
         if (forCarPlay) {
+            JaecooClusterNaviPresence.start(presentation.context)
             if (presentation !in carPlayPresentations) carPlayPresentations.add(presentation)
         } else {
             carPlayPresentations.remove(presentation)
         }
+        syncCarPlayOwnership()
         appContext?.let { bindAreaLayoutListener(it) }
         apply(presentation)
-        if (!forCarPlay) return
-        val slot = layout ?: Layout.WELL
-        com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.onMeterSlot(
-            available = slot != Layout.HIDDEN,
-            full = slot == Layout.FULL,
-        )
-        com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.setClusterMapShown(true)
     }
 
     private fun bindAreaLayoutListener(app: Context) {
-        com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.setAreaLayoutListener { area ->
+        JaecooClusterNaviPresence.setAreaLayoutListener { area ->
+            // HARD: stub-only sessions must not apply WELL↔FULL from area echoes.
+            if (carPlayPresentations.isEmpty()) return@setAreaLayoutListener
             applyNaviArea(app, area)
         }
     }
@@ -241,12 +229,22 @@ internal object JaecooClusterMeter {
     fun detach(presentation: ClusterMapPresentation) {
         presentations.remove(presentation)
         carPlayPresentations.remove(presentation)
-        if (presentations.isEmpty()) {
-            com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.setClusterMapShown(false)
-        }
+        syncCarPlayOwnership()
     }
 
-    /** Full cluster map is `map_status == 1` and `map_area == 1`. Anything else still showing is the well. */
+    private fun syncCarPlayOwnership() {
+        JaecooClusterNaviPresence.setCarPlayOwnsClusterMap(carPlayPresentations.isNotEmpty())
+    }
+
+    /**
+     * Desay meter → slot (same mapping as the local Desay HUD reference / `show_cluster`):
+     * - close_all → HIDDEN
+     * - map_status==1 && map_area==1 → FULL
+     * - **anything else → WELL** (live cars often send map_status=0 for the well hole)
+     *
+     * Treating status≠1 as HIDDEN blanks the Presentation and drops «карта есть»
+     * («информация отсутствует» on the cluster).
+     */
     fun layoutOf(mapArea: Int, mapStatus: Int, closeAll: Boolean): Layout = when {
         closeAll -> Layout.HIDDEN
         mapStatus == 1 && mapArea == 1 -> Layout.FULL
@@ -258,38 +256,15 @@ internal object JaecooClusterMeter {
      * event (including one restored after reconnect). Until any event is known, assume the well —
      * Desay does not re-broadcast the current slot on connect, and Jaecoo nav usually starts there.
      */
-    fun shown(mode: Int, reported: Layout?): Layout = when (mode) {
-        1 -> if (reported == Layout.HIDDEN) Layout.HIDDEN else Layout.WELL
-        2 -> reported ?: Layout.WELL
+    fun shown(mode: Int, reported: Layout?): Layout = when {
+        reported == Layout.HIDDEN -> Layout.HIDDEN
+        mode == 1 -> Layout.WELL
+        mode == 2 -> reported ?: Layout.WELL
         else -> Layout.FULL
     }
 
     fun showsWell(context: Context): Boolean =
         effectiveLayout(context) == Layout.WELL
-
-    /**
-     * Steering-wheel circle may expand/collapse CarPlay only while our **CarPlay** map owns
-     * the well or full slot. The early waiting stub does not count — otherwise LONG_PRESS
-     * invents area 10 and kicks out a trip counter (or other non-map well content).
-     * When another activity is in the well ([Layout.HIDDEN] / no CarPlay Presentation),
-     * ignore the key.
-     *
-     * [reported] null is OK: Desay does not rebroadcast the current slot after install /
-     * reconnect, and Auto already assumes WELL for layout — denying on null left QNX
-     * without an area answer and froze the meter while the map was visibly in the well.
-     */
-    fun allowsCircleMapToggle(context: Context): Boolean =
-        allowsCircleMapToggle(layout, carPlayPresentations.isNotEmpty(), effectiveLayout(context))
-
-    fun allowsCircleMapToggle(
-        reported: Layout?,
-        mapAttached: Boolean,
-        effective: Layout,
-    ): Boolean {
-        if (!mapAttached) return false
-        if (reported == Layout.HIDDEN) return false
-        return effective == Layout.WELL || effective == Layout.FULL
-    }
 
     private fun effectiveLayout(context: Context): Layout =
         if (probingWell()) Layout.WELL

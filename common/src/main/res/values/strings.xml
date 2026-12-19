@@ -1025,6 +1025,7 @@
     <string name="settings_jaecoo_siri_download_started">Downloading voice recognition components…</string>
     <string name="settings_jaecoo_siri_download_in_progress">Download already in progress</string>
     <string name="settings_jaecoo_siri_download_ready">Voice recognition components are already installed</string>
+    <string name="settings_jaecoo_siri_download_missing">Voice recognition components are not installed yet</string>
     <string name="settings_fce_cluster_guidance">Guidance in the FCE cluster (experimental)</string>
     <string name="settings_fce_cluster_guidance_description">Shows CarPlay arrows and the next-turn distance in the instrument cluster’s navigation view on FCE head units, by writing to the head unit’s vehicle service. Tested on one car only; turn it off if the cluster behaves unexpectedly.</string>
     <string name="settings_cluster_music">Music on cluster (experimental)</string>

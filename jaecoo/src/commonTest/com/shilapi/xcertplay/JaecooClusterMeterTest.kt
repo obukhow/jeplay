@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -16,6 +17,7 @@ class JaecooClusterMeterTest {
     }
 
     @Test fun anyOtherSlotIsTheWell() {
+        // Desay well hole is commonly map_status=0 — must NOT become HIDDEN.
         assertEquals(JaecooClusterMeter.Layout.WELL, JaecooClusterMeter.layoutOf(1, 0, false))
         assertEquals(JaecooClusterMeter.Layout.WELL, JaecooClusterMeter.layoutOf(0, 1, false))
         assertEquals(JaecooClusterMeter.Layout.WELL, JaecooClusterMeter.layoutOf(0, 0, false))
@@ -143,44 +145,19 @@ class JaecooClusterMeterTest {
         assertEquals(false, frame.visible)
     }
 
-    @Test fun circleMapToggleOnlyWhenMapOwnsWellOrFull() {
-        assertEquals(
-            true,
-            JaecooClusterMeter.allowsCircleMapToggle(
-                JaecooClusterMeter.Layout.WELL, mapAttached = true, effective = JaecooClusterMeter.Layout.WELL,
-            ),
-        )
-        assertEquals(
-            true,
-            JaecooClusterMeter.allowsCircleMapToggle(
-                JaecooClusterMeter.Layout.FULL, mapAttached = true, effective = JaecooClusterMeter.Layout.FULL,
-            ),
-        )
-        assertEquals(
-            false,
-            JaecooClusterMeter.allowsCircleMapToggle(
-                JaecooClusterMeter.Layout.HIDDEN, mapAttached = true, effective = JaecooClusterMeter.Layout.HIDDEN,
-            ),
-        )
-        assertEquals(
-            true,
-            JaecooClusterMeter.allowsCircleMapToggle(
-                null, mapAttached = true, effective = JaecooClusterMeter.Layout.WELL,
-            ),
-        )
-        assertEquals(
-            false,
-            JaecooClusterMeter.allowsCircleMapToggle(
-                JaecooClusterMeter.Layout.WELL, mapAttached = false, effective = JaecooClusterMeter.Layout.WELL,
-            ),
-        )
-        // Early waiting stub attaches with mapAttached=false for circle purposes.
-        assertEquals(
-            false,
-            JaecooClusterMeter.allowsCircleMapToggle(
-                JaecooClusterMeter.Layout.WELL, mapAttached = false, effective = JaecooClusterMeter.Layout.FULL,
-            ),
-        )
+    @Test fun leavingMapHidesEvenInFixedModeAndNextRequestRestoresWell() {
+        val app = RuntimeEnvironment.getApplication()
+        try {
+            JaecooClusterMeter.applyNaviArea(app, 10)
+            assertEquals(JaecooClusterMeter.Layout.FULL, JaecooClusterMeter.layout)
+            JaecooClusterMeter.applyNaviArea(app, 1)
+            for (mode in 0..2) {
+                assertEquals(JaecooClusterMeter.Layout.HIDDEN, JaecooClusterMeter.shown(mode, JaecooClusterMeter.layout))
+            }
+            JaecooClusterMeter.applyNaviArea(app, 9)
+            assertEquals(JaecooClusterMeter.Layout.WELL, JaecooClusterMeter.layout)
+        } finally {
+            JaecooClusterMeter.stop()
+        }
     }
-
 }

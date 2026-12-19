@@ -41,7 +41,6 @@ object BydNavigationOutputs {
     fun setClusterMapShown(shown: Boolean) {
         BydClusterMapPause.clusterMapShown = shown
         BydClusterBridge.setMapShown(shown)
-        JaecooClusterNaviPresence.setClusterMapShown(shown) // JAECOO: Desay «карта есть»
     }
 
     /** The running CarPlay session: told every second whether the cluster currently shows the map. */
@@ -180,7 +179,6 @@ object BydNavigationOutputs {
     /** Best effort while alive; Android does not guarantee callbacks before force-stop. */
     fun endNow(preserveTurnOverlay: Boolean = false) {
         standalone.clear(); hud.clear(); cluster.clear(); fceCluster.clear(); jaecoo.clear(); BydClusterSong.end(); BydCarPlayCall.end() // JAECOO
-        JaecooClusterNaviPresence.stop() // JAECOO: drop 721705 only when the CarPlay session ends
         com.shilapi.xcertplay.media.JaecooHfpCallGuard.onSessionEnded() // JAECOO
         // Only a wireless session replacement retains the card. Explicit controller close
         // and wired disconnect still clear it immediately.

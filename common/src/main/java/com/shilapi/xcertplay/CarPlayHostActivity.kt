@@ -827,7 +827,7 @@ class CarPlayHostActivity : ComponentActivity() {
         getSystemService(android.hardware.display.DisplayManager::class.java)
             ?.registerDisplayListener(clusterDisplayListener, mainHandler)
         JaecooClusterMeter.start(this) { onJaecooClusterLayout() } // JAECOO
-        // JAECOO: take over display #2 from the home stub before CarPlay stream 111 arrives.
+        // JAECOO: prepare display #2 before CarPlay stream 111 arrives.
         ensureClusterPresentation()
         initializeSessionLog()
         lastConfiguration = Configuration(resources.configuration)
@@ -1336,9 +1336,10 @@ class CarPlayHostActivity : ComponentActivity() {
             appendLog("Cluster map: no cluster projection display among ${ClusterMapPresentation.describeDisplays(this)}")
             return
         }
-        // JAECOO: drop the pre-CarPlay waiting stub so only one Presentation owns display #2.
         JaecooClusterPlaceholder.onCarPlayClusterShown()
         val presentation = ClusterMapPresentation(this, display, theme) { surface -> runOnUiThread { onClusterSurface(surface) } }
+        // JAECOO: the instrument owns input even when the map occupies the whole panel.
+        presentation.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
         // The system dismisses a presentation when its display goes away; allow a new one on resume.
         presentation.setOnDismissListener {
             JaecooClusterMeter.detach(presentation) // JAECOO

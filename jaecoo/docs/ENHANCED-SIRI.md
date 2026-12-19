@@ -33,7 +33,7 @@ on disk, the OEM Desay engine keeps listening so the toggle is not dead.
 ## Vosk path
 
 1. Setting on → `SiriPhraseModelStore` downloads
-   `https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip` into
+   `https://jeplay.ru/download/libs/vosk-model-small-ru-0.22.zip` into
    `filesDir/vosk-siri/` (not in the APK). Offline/dev:
    `jaecoo/jni/vosk-siri/fetch-model.sh`.
 2. When ready: `AudioRecord` **MIC mono @ 16 kHz PCM16** →

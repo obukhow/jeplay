@@ -20,15 +20,30 @@ object SiriPhraseModelStore {
     private const val TAG = "JePlay-SiriPhrase"
 
     const val MODEL_NAME = "vosk-model-small-ru-0.22"
-    const val MODEL_URL =
-        "https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip"
+
+    /**
+     * Primary host is jeplay.ru (same CDN as native packs). alphacephei.com is a
+     * fallback only — from Russian head units it often stalls or drops TLS mid-transfer.
+     */
+    val MODEL_URLS = listOf(
+        "https://jeplay.ru/download/libs/vosk-model-small-ru-0.22.zip",
+        "https://alphacephei.com/vosk/models/vosk-model-small-ru-0.22.zip",
+    )
+
+    /** @deprecated Prefer [MODEL_URLS]; kept for older call sites / docs. */
+    const val MODEL_URL = "https://jeplay.ru/download/libs/vosk-model-small-ru-0.22.zip"
 
     private const val DIR_NAME = "vosk-siri"
     private const val MARKER = ".ready"
+    private const val EXPECTED_ZIP_BYTES = 46_236_750L
 
     private val downloading = AtomicBoolean(false)
     private val listeners = mutableListOf<(Boolean) -> Unit>()
     private val lock = Any()
+
+    @Volatile
+    var lastError: String? = null
+        private set
 
     enum class Status {
         READY,
@@ -82,15 +97,19 @@ object SiriPhraseModelStore {
         thread(name = "vosk-siri-download", isDaemon = true) {
             var ok = false
             try {
+                lastError = null
                 downloadAndExtract(app)
                 ok = isReady(app)
                 if (ok) {
+                    lastError = null
                     Log.i(TAG, "model ready at ${modelDir(app).absolutePath}")
                 } else {
-                    Log.w(TAG, "download finished but model not ready")
+                    lastError = "download finished but model not ready"
+                    Log.w(TAG, lastError!!)
                 }
             } catch (t: Throwable) {
-                Log.w(TAG, "model download failed", t)
+                lastError = t.message ?: t.javaClass.simpleName
+                Log.w(TAG, "model download failed: $lastError", t)
                 ok = false
             } finally {
                 downloading.set(false)
@@ -110,25 +129,26 @@ object SiriPhraseModelStore {
         if (dest.exists()) {
             dest.deleteRecursively()
         }
-        Log.i(TAG, "downloading $MODEL_URL → ${zipFile.absolutePath}")
-        val conn = (URL(MODEL_URL).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 30_000
-            readTimeout = 120_000
-            instanceFollowRedirects = true
-            requestMethod = "GET"
-        }
-        try {
-            val code = conn.responseCode
-            if (code !in 200..299) {
-                throw IllegalStateException("HTTP $code for $MODEL_URL")
-            }
-            conn.inputStream.use { input ->
-                FileOutputStream(zipFile).use { output ->
-                    input.copyTo(output, bufferSize = 64 * 1024)
+        var lastFailure: Throwable? = null
+        for (url in MODEL_URLS) {
+            try {
+                Log.i(TAG, "downloading $url → ${zipFile.absolutePath}")
+                downloadTo(url, zipFile)
+                if (zipFile.length() < EXPECTED_ZIP_BYTES / 2) {
+                    throw IllegalStateException(
+                        "zip too small (${zipFile.length()} bytes) from $url",
+                    )
                 }
+                lastFailure = null
+                break
+            } catch (t: Throwable) {
+                lastFailure = t
+                Log.w(TAG, "model fetch failed from $url: ${t.message}")
+                zipFile.delete()
             }
-        } finally {
-            conn.disconnect()
+        }
+        if (lastFailure != null || !zipFile.isFile) {
+            throw lastFailure ?: IllegalStateException("model download failed from all mirrors")
         }
         Log.i(TAG, "unzipping ${zipFile.length()} bytes")
         unzip(zipFile, root)
@@ -137,6 +157,29 @@ object SiriPhraseModelStore {
             throw IllegalStateException("expected $MODEL_NAME after unzip")
         }
         File(dest, MARKER).writeText("ok\n")
+    }
+
+    private fun downloadTo(url: String, dest: File) {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 30_000
+            // ~45 MB over slow car Wi‑Fi; keep the socket alive between chunks.
+            readTimeout = 300_000
+            instanceFollowRedirects = true
+            requestMethod = "GET"
+        }
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                throw IllegalStateException("HTTP $code for $url")
+            }
+            conn.inputStream.use { input ->
+                FileOutputStream(dest).use { output ->
+                    input.copyTo(output, bufferSize = 64 * 1024)
+                }
+            }
+        } finally {
+            conn.disconnect()
+        }
     }
 
     /** Extracts [zip] into [targetDir], rejecting path traversal. */

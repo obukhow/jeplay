@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Автоматизатор — утилита JePlay</title>
   <meta name="description" content="Автоматизатор сам включает подогревы, климат и парктроники по погоде и скорости, чтобы не нажимать кнопки в начале каждой поездки." />
-  <meta name="theme-color" content="#081018" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#081018" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#081018" media="(prefers-color-scheme: dark)" />
   <link rel="stylesheet" href="assets/site.css" />
   <link rel="alternate" hreflang="ru" href="https://jeplay.ru/automatizator.html" />
   <link rel="alternate" hreflang="en" href="https://jeplay.ru/en/automatizator.html" />
@@ -19,10 +21,25 @@
         <strong>JePlay</strong>
         <span>для Jaecoo</span>
       </a>
-      <div class="nav-links">
+      <input type="checkbox" id="nav-open" class="nav-open-input" />
+      <label for="nav-open" class="nav-toggle" aria-label="Открыть меню" aria-controls="nav-panel" aria-expanded="false">
+        <span class="nav-toggle-bars" aria-hidden="true"></span>
+      </label>
+      <label for="nav-open" class="nav-backdrop" aria-hidden="true"></label>
+      <div class="nav-links" id="nav-panel">
         <a href="index.html">О проекте</a>
         <a href="install.html">Установка</a>
-        <a href="index.html#utilities" aria-current="page">Утилиты</a>
+        <a href="index.html#faq">FAQ</a>
+        <div class="nav-dropdown is-active">
+          <button type="button" class="nav-dropdown-toggle" aria-haspopup="true">
+            Утилиты
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="nav-dropdown-menu" role="menu">
+            <a href="wifi.html" role="menuitem">Wi‑Fi Manager</a>
+            <a href="automatizator.html" role="menuitem" aria-current="page">Автоматизатор</a>
+          </div>
+        </div>
         <div class="lang-switch">
           <button type="button" class="lang-btn" aria-label="Язык / Language" aria-haspopup="true">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -82,7 +99,7 @@
       <h2>Как пользоваться</h2>
       <div class="usage">
         <figure>
-          <img src="assets/utilities/auto-general.jpg?v=0.5.2" width="1600" height="900" alt="Общие настройки: порог температуры и защита от повторных срабатываний" />
+          <img src="assets/utilities/auto-general.jpg?v=0.5.8" width="1600" height="900" alt="Общие настройки: порог температуры и защита от повторных срабатываний" />
           <figcaption>
             <strong>Сначала общие правила.</strong>
             Здесь решается, смотреть ли на температуру за бортом, запускаться ли при удалённом автозапуске,
@@ -91,15 +108,15 @@
           </figcaption>
         </figure>
         <figure>
-          <img src="assets/utilities/auto-seats.jpg?v=0.5.2" width="1600" height="900" alt="Карточки подогрева сидений с порогом, таймером и уровнем" />
+          <img src="assets/utilities/auto-seats.jpg?v=0.5.8" width="1600" height="900" alt="Подогрев и вентиляция сидений: порог, таймер и уровень" />
           <figcaption>
             <strong>У каждого подогрева свои цифры.</strong>
-            Включите карточку, поставьте порог «если ниже» или «если выше», время выключения и уровень 1–3.
+            Сверху вкладки — подогрев или вентиляция. У карточки поставьте порог «если ниже» или «если выше», время выключения и уровень 1–3.
             Ноль в «Выключать через» значит оставить до конца поездки. Руль настраивается так же.
           </figcaption>
         </figure>
         <figure>
-          <img src="assets/utilities/auto-climate.jpg?v=0.5.2" width="1600" height="900" alt="Климат в начале поездки и рециркуляция по температуре" />
+          <img src="assets/utilities/auto-climate.jpg?v=0.5.8" width="1600" height="900" alt="Климат в начале поездки и рециркуляция по температуре" />
           <figcaption>
             <strong>Климат в начале поездки — по желанию.</strong>
             Питание, кондиционер, температура и скорость обдува срабатывают один раз, и только если переключатель включён.
@@ -107,7 +124,7 @@
           </figcaption>
         </figure>
         <figure>
-          <img src="assets/utilities/auto-glass.jpg?v=0.5.2" width="1600" height="900" alt="Нити лобового стекла, обдув и обогрев заднего стекла" />
+          <img src="assets/utilities/auto-glass.jpg?v=0.5.8" width="1600" height="900" alt="Нити лобового стекла, обдув и обогрев заднего стекла" />
           <figcaption>
             <strong>Нити и обдув — разные кнопки.</strong>
             «Обогрев нитями» греет стекло. «Обдув» направляет поток воздуха на лобовое.
@@ -115,7 +132,7 @@
           </figcaption>
         </figure>
         <figure>
-          <img src="assets/utilities/auto-parking.jpg?v=0.5.2" width="1600" height="900" alt="Парктроники и камера 360 с порогом скорости" />
+          <img src="assets/utilities/auto-parking.jpg?v=0.5.8" width="1600" height="900" alt="Парктроники и камера 360 с порогом скорости" />
           <figcaption>
             <strong>Парктроники и камера 360 — по скорости.</strong>
             Сценарий срабатывает, когда скорость падает до выбранной, если до этого ехали быстрее.
@@ -135,5 +152,6 @@
       </span>
     </footer>
   </div>
+  <script src="assets/nav.js"></script>
 </body>
 </html>

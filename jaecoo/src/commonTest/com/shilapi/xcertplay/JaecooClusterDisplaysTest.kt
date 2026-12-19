@@ -15,14 +15,28 @@ import org.robolectric.shadows.ShadowDisplayManager
 @Config(sdk = [28], manifest = Config.NONE)
 class JaecooClusterDisplaysTest {
     @Test
-    fun `picks the largest presentation display`() {
-        val small = display("small", "w960dp-h360dp-mdpi")
+    fun `picks the largest cluster display`() {
+        val small = display("small cluster", "w960dp-h360dp-mdpi")
         val large = display("cluster", "w1920dp-h720dp-mdpi")
         try {
             assertEquals(large, JaecooClusterDisplays.find(RuntimeEnvironment.getApplication())?.displayId)
         } finally {
             ShadowDisplayManager.removeDisplay(small)
             ShadowDisplayManager.removeDisplay(large)
+        }
+    }
+
+    @Test
+    fun `Desay HDMI cluster wins over larger passenger and video screens`() {
+        val cluster = display("HDMI Screen", "w1920dp-h720dp-mdpi")
+        val video = display("HDMI Screen", "w1920dp-h1080dp-mdpi")
+        val passenger = display("Passenger display", "w2560dp-h960dp-mdpi")
+        try {
+            assertEquals(cluster, ClusterMapPresentation.findDisplay(RuntimeEnvironment.getApplication())?.displayId)
+        } finally {
+            ShadowDisplayManager.removeDisplay(passenger)
+            ShadowDisplayManager.removeDisplay(video)
+            ShadowDisplayManager.removeDisplay(cluster)
         }
     }
 

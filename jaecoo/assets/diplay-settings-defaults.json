@@ -41,7 +41,7 @@
       "cluster_music_y": 50,
       "wireless_enabled": true,
       "cluster_music_enabled": true,
-      "cluster_music_x": 85,
+      "cluster_music_x": 75,
       "manual_hotspot_security": "OPEN"
     }
   }

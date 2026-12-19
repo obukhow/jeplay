@@ -101,15 +101,6 @@ internal object CarPlayMediaKeys {
             callActive = {
                 com.shilapi.xcertplay.hud.BydNavigationOutputs.carPlayCall() != null
             },
-            onClusterMapMode = {
-                // JAECOO: same path as [JaecooDesayWheelGuard] — invent WELL↔FULL only while
-                // CarPlay owns the slot; otherwise re-ack so the meter does not freeze.
-                val app = context.applicationContext
-                com.shilapi.xcertplay.hud.JaecooClusterNaviPresence.onCircleMapMode(
-                    presentationIsWell = JaecooClusterMeter.showsWell(app),
-                    allowed = JaecooClusterMeter.allowsCircleMapToggle(app),
-                )
-            },
         )
         // JAECOO: continuous Siri wake while CarPlay is attached (Vosk «привет сири»
         // when the model is ready; OEM Desay Enhanced Siri until then). Mic is
@@ -141,9 +132,7 @@ internal object CarPlayMediaKeys {
         expected.artworkListener = null
         controller = null
         GeelyWheelKeys.stop()
-        // JAECOO: keep SMS circle subscribed after CarPlay ends (CabinLan often blocked).
-        appContext?.let { JaecooDesayWheelGuard.ensure(it) }
-            ?: com.shilapi.xcertplay.hud.DesaySmsKeys.stop()
+        com.shilapi.xcertplay.hud.DesaySmsKeys.stop()
         com.shilapi.xcertplay.siri.JaecooSiriWake.stop() // JAECOO
         releaseLocked()
     }

@@ -35,7 +35,6 @@ internal object JaecooHudBridge {
         }
         context = app
         output.initialize(app)
-        JaecooClusterNaviPresence.start(app)
         if (!tickStarted) {
             tickStarted = true
             Executors.newSingleThreadScheduledExecutor { runnable ->
@@ -70,9 +69,6 @@ internal object JaecooHudBridge {
         lanes.clear()
         navigation.clear()
         output.stop(context)
-        // Keep CarLan 721705 subscription alive across HUD worker restarts /
-        // guidance gaps — dropping it mid-circle-press freezes the meter waiting
-        // for an area answer. Presence stops with the cluster Presentation.
     }
 
     /**
@@ -161,7 +157,6 @@ internal object JaecooHudBridge {
         output = DesayHudOutput(DesayVdbClient(publisher))
         context = appContext
         if (appContext != null) output.initialize(appContext)
-        JaecooClusterNaviPresence.resetForTest(publisher, appContext)
         logged = false
         loggedLanes = false
         loggedRoad = false

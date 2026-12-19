@@ -40,6 +40,10 @@ object SiriNativeLibStore {
     @Volatile
     private var voskLoaded = false
 
+    @Volatile
+    var lastError: String? = null
+        private set
+
     enum class Status {
         READY,
         DOWNLOADING,
@@ -139,9 +143,12 @@ object SiriNativeLibStore {
         thread(name = "siri-native-download", isDaemon = true) {
             var ok = false
             try {
+                lastError = null
                 ok = downloadRequired(app)
+                if (!ok) lastError = "native packs incomplete after download"
             } catch (t: Throwable) {
-                Log.w(TAG, "native pack download failed", t)
+                lastError = t.message ?: t.javaClass.simpleName
+                Log.w(TAG, "native pack download failed: $lastError", t)
                 ok = false
             } finally {
                 downloading.set(false)
@@ -149,6 +156,7 @@ object SiriNativeLibStore {
                     listeners.toList().also { listeners.clear() }
                 }
                 val ready = ok && isReady(app)
+                if (ready) lastError = null
                 pending.forEach { runCatching { it(ready) } }
             }
         }

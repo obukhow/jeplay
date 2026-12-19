@@ -1,45 +1,127 @@
 package com.shilapi.xcertplay.hud
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.content.ServiceConnection
+import android.content.pm.PackageInfo
+import android.os.Binder
+import android.os.IBinder
+import android.os.Looper
+import android.os.Parcel
+import android.os.Process
 import com.desaysv.ivi.vdb.event.VDEvent
-import com.desaysv.ivi.vdb.event.id.carlan.bean.VDNaviDigitalInfo
+import com.desaysv.ivi.vdb.event.base.VDKey
+import com.desaysv.ivi.vdb.event.id.carlan.bean.VDNaviAreaDisplay
 import com.desaysv.ivi.vdb.event.id.carlan.bean.VDNaviDisplayArea
 import com.desaysv.ivi.vdb.event.id.carlan.bean.VDNaviDisplayCluster
+import com.desaysv.ivi.vdb.event.id.sms.VDValueKey
+import java.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [29])
 class JaecooClusterNaviPresenceTest {
     private val events = mutableListOf<VDEvent>()
+    private val layouts = mutableListOf<Int>()
+    private val subscriptions = mutableListOf<List<Int>>()
+    private val presence = JaecooClusterNaviPresence
+    private val name = ComponentName(DesayVdbClient.CARLAN_PACKAGE, "CarLanService")
     private lateinit var app: Context
+    private lateinit var connection: ServiceConnection
+    private lateinit var callback: IBinder
 
-    @Before
-    fun setUp() {
-        app = RuntimeEnvironment.getApplication()
-        events.clear()
-        JaecooClusterNaviPresence.resetForTest({ event -> events += event; true }, app)
-        events.clear()
+    // Emulate VDBinder, not the Kotlin request handler: a customized subscription
+    // can return success and still receive none of the published events.
+    private val service = object : Binder() {
+        override fun onTransact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean {
+            data.enforceInterface("com.desaysv.ivi.vdb.IVDBus")
+            when (code) {
+                3 -> {
+                    val ids = data.createIntArray()!!.toList()
+                    subscriptions += ids
+                    assertEquals(Process.myPid(), data.readInt())
+                    assertEquals(app.packageName, data.readString())
+                    val endpoint = data.readStrongBinder()!!
+                    if (ids.isEmpty()) assertSame(callback, endpoint) else callback = endpoint
+                }
+                2 -> {
+                    assertEquals(1, data.readInt())
+                    events += VDEvent.CREATOR.createFromParcel(data)
+                }
+                else -> throw AssertionError("Unexpected CarLan transaction $code")
+            }
+            reply!!.writeNoException()
+            return true
+        }
     }
 
-    @After
-    fun tearDown() = JaecooClusterNaviPresence.resetForTest(null, null)
+    @Before fun setUp() {
+        val base = RuntimeEnvironment.getApplication()
+        shadowOf(base.packageManager).installPackage(PackageInfo().apply { packageName = name.packageName })
+        app = object : ContextWrapper(base) {
+            override fun getApplicationContext(): Context = this
+            override fun bindService(service: Intent, conn: ServiceConnection, flags: Int): Boolean {
+                assertEquals(name.packageName, service.`package`)
+                assertEquals(DesayVdbClient.CARLAN_ACTION, service.action)
+                connection = conn
+                return true
+            }
+            override fun unbindService(conn: ServiceConnection) = assertSame(connection, conn)
+        }
+        presence.start(app)
+        connection.onServiceConnected(name, service)
+        presence.setAreaLayoutListener { layouts += it }
+        presence.setCarPlayOwnsClusterMap(true)
+    }
 
-    @Test
-    fun `announce publishes display-cluster and display-area`() {
-        JaecooClusterNaviPresence.setClusterMapShown(true)
+    @After fun tearDown() {
+        presence.setAreaLayoutListener(null)
+        presence.stop()
+    }
 
-        assertTrue(events.any { it.id == VDNaviDisplayCluster.EVENT_ID })
-        assertTrue(events.any { it.id == VDNaviDisplayArea.EVENT_ID })
-        assertTrue(events.any { it.id == VDNaviDigitalInfo.EVENT_ID })
+    private fun request(area: Int, endpoint: IBinder = callback, code: Int = 2) {
+        val data = Parcel.obtain()
+        val reply = if (code == 1) Parcel.obtain() else null
+        try {
+            data.writeInterfaceToken("com.desaysv.ivi.vdb.IVDBusCallback")
+            data.writeInt(1)
+            VDNaviAreaDisplay.createEvent(VDNaviAreaDisplay().apply {
+                setRequestNaviAreaDisplay(area)
+            }).writeToParcel(data, 0)
+            assertTrue(endpoint.transact(code, data, reply, if (code == 1) 0 else IBinder.FLAG_ONEWAY))
+            reply?.readException()
+        } finally {
+            reply?.recycle()
+            data.recycle()
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
+    private fun advance(ms: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(ms))
+
+    @Test fun `regular subscription answers the requested well once in wire order`() {
+        presence.start(app)
+        assertEquals(listOf(listOf(721705)), subscriptions)
+        request(9)
+        advance(250)
+        request(9)
+        advance(149)
+        assertTrue(events.isEmpty())
+        advance(1)
+        assertEquals(listOf(721702, 721699), events.map { it.id })
+        assertEquals(listOf(9), layouts)
 
         @Suppress("DEPRECATION")
         val cluster = events.last { it.id == VDNaviDisplayCluster.EVENT_ID }
@@ -55,150 +137,125 @@ class JaecooClusterNaviPresenceTest {
             .payload!!.getParcelable<VDNaviDisplayArea>(VDNaviDisplayArea.PAYLOAD_KEY)!!
         assertEquals(JaecooClusterNaviPresence.AREA_WELL, area.naviDisplayArea)
         assertEquals("true", area.naviDisplayAreaResult)
-
-        @Suppress("DEPRECATION")
-        val digital = events.last { it.id == VDNaviDigitalInfo.EVENT_ID }
-            .payload!!.getParcelable<VDNaviDigitalInfo>(VDNaviDigitalInfo.PAYLOAD_KEY)!!
-        assertEquals(JaecooClusterNaviPresence.STATUS_AVAILABLE, digital.naviStatus)
     }
 
-    @Test
-    fun `full meter slot uses area 10`() {
-        JaecooClusterNaviPresence.onMeterSlot(available = true, full = true)
-
-        @Suppress("DEPRECATION")
-        val area = events.last { it.id == VDNaviDisplayArea.EVENT_ID }
-            .payload!!.getParcelable<VDNaviDisplayArea>(VDNaviDisplayArea.PAYLOAD_KEY)!!
-        assertEquals(JaecooClusterNaviPresence.AREA_FULL, area.naviDisplayArea)
-    }
-
-    @Test
-    fun `hidden meter slot clears DisplayCluster`() {
-        JaecooClusterNaviPresence.setClusterMapShown(true)
-        events.clear()
-        JaecooClusterNaviPresence.onMeterSlot(available = false, full = false)
-
-        @Suppress("DEPRECATION")
-        val cluster = events.last { it.id == VDNaviDisplayCluster.EVENT_ID }
-            .payload!!.getParcelable<VDNaviDisplayCluster>(VDNaviDisplayCluster.PAYLOAD_KEY)!!
-        assertEquals("false", cluster.displayCluster)
-        assertEquals("false", cluster.naviFrontDeskStatus)
-        assertTrue(events.none { it.id == VDNaviDisplayArea.EVENT_ID })
-    }
-
-    @Test
-    fun `instrument area request is answered after delay with layout callback`() {
-        val layouts = mutableListOf<Int>()
-        JaecooClusterNaviPresence.setClusterMapShown(true)
-        JaecooClusterNaviPresence.setAreaLayoutListener { layouts += it }
-        events.clear()
-
-        JaecooClusterNaviPresence.onAreaRequest(10)
-        assertTrue(events.none { it.id == VDNaviDisplayArea.EVENT_ID })
-
-        JaecooClusterNaviPresence.flushPendingAreaAnswerForTest()
-
-        @Suppress("DEPRECATION")
-        val area = events.last { it.id == VDNaviDisplayArea.EVENT_ID }
-            .payload!!.getParcelable<VDNaviDisplayArea>(VDNaviDisplayArea.PAYLOAD_KEY)!!
-        assertEquals(10, area.naviDisplayArea)
+    @Test fun `newest area wins and a repeated reply does not loop`() {
+        request(9)
+        advance(150)
+        request(10)
+        advance(400)
+        request(10)
+        advance(600)
         assertEquals(listOf(10), layouts)
+        assertEquals(listOf(721702, 721699), events.map { it.id })
+        request(9)
+        advance(400)
+        assertEquals(listOf(10, 9), layouts)
     }
 
-    @Test
-    fun `cabin lan json parse extracts RequestNaviAreaDisplay`() {
-        assertEquals(
-            10,
-            JaecooClusterNaviPresence.parseCabinLanNaviArea("""{"RequestNaviAreaDisplay":10}"""),
-        )
-        assertEquals(
-            9,
-            JaecooClusterNaviPresence.parseCabinLanNaviArea("""{"RequestNaviAreaDisplay": 9}"""),
-        )
-        assertNull(JaecooClusterNaviPresence.parseCabinLanNaviArea("""{"foo":1}"""))
-        assertNull(JaecooClusterNaviPresence.parseCabinLanNaviArea(null))
+    @Test fun `leaving navigation prevents a delayed full screen takeover`() {
+        request(10)
+        advance(300)
+        request(1)
+        advance(500)
+        assertEquals(listOf(1), layouts)
+        assertTrue(events.isEmpty())
+        request(9)
+        advance(400)
+        assertEquals(listOf(1, 9), layouts)
     }
 
-    @Test
-    fun `non map area codes are ignored`() {
-        val layouts = mutableListOf<Int>()
-        JaecooClusterNaviPresence.setAreaLayoutListener { layouts += it }
-        events.clear()
-
-        JaecooClusterNaviPresence.onAreaRequest(1)
-        JaecooClusterNaviPresence.flushPendingAreaAnswerForTest()
-
-        assertTrue(layouts.isEmpty())
-        assertTrue(events.none { it.id == VDNaviDisplayArea.EVENT_ID })
-    }
-
-    @Test
-    fun `circle map mode toggles well to full`() {
-        JaecooClusterNaviPresence.setClusterMapShown(true)
-        JaecooClusterNaviPresence.onMeterSlot(available = true, full = false)
-        events.clear()
-
-        JaecooClusterNaviPresence.onCircleMapMode()
-        JaecooClusterNaviPresence.flushPendingAreaAnswerForTest()
-
-        @Suppress("DEPRECATION")
-        val area = events.last { it.id == VDNaviDisplayArea.EVENT_ID }
-            .payload!!.getParcelable<VDNaviDisplayArea>(VDNaviDisplayArea.PAYLOAD_KEY)!!
-        assertEquals(JaecooClusterNaviPresence.AREA_FULL, area.naviDisplayArea)
-    }
-
-    @Test
-    fun `circle map mode re-acks toggle target without layout when not allowed`() {
-        val layouts = mutableListOf<Int>()
-        JaecooClusterNaviPresence.setClusterMapShown(true)
-        JaecooClusterNaviPresence.onMeterSlot(available = true, full = false) // WELL
-        JaecooClusterNaviPresence.setAreaLayoutListener { layouts += it }
-        events.clear()
-
-        JaecooClusterNaviPresence.onCircleMapMode(presentationIsWell = true, allowed = false)
-        JaecooClusterNaviPresence.flushPendingAreaAnswerForTest()
-
-        @Suppress("DEPRECATION")
-        val area = events.last { it.id == VDNaviDisplayArea.EVENT_ID }
-            .payload!!.getParcelable<VDNaviDisplayArea>(VDNaviDisplayArea.PAYLOAD_KEY)!!
-        // QNX asked for the toggle (FULL); answering WELL freezes the meter.
-        assertEquals(JaecooClusterNaviPresence.AREA_FULL, area.naviDisplayArea)
+    @Test fun `close all and unknown areas invalidate pending work`() {
+        request(10)
+        presence.cancelRequests()
+        advance(500)
+        request(10)
+        request(42)
+        advance(500)
+        assertTrue(events.isEmpty())
         assertTrue(layouts.isEmpty())
     }
 
-    @Test
-    fun `circle map mode prefers presentation slot over drifted lastArea`() {
-        val layouts = mutableListOf<Int>()
-        JaecooClusterNaviPresence.setClusterMapShown(true)
-        JaecooClusterNaviPresence.onMeterSlot(available = true, full = true) // lastArea=10
-        JaecooClusterNaviPresence.setAreaLayoutListener { layouts += it }
-        events.clear()
-
-        // Visual well while CarLan still thinks full — toggle must go to FULL.
-        JaecooClusterNaviPresence.onCircleMapMode(presentationIsWell = true)
-        JaecooClusterNaviPresence.flushPendingAreaAnswerForTest()
-
-        @Suppress("DEPRECATION")
-        val area = events.last { it.id == VDNaviDisplayArea.EVENT_ID }
-            .payload!!.getParcelable<VDNaviDisplayArea>(VDNaviDisplayArea.PAYLOAD_KEY)!!
-        assertEquals(JaecooClusterNaviPresence.AREA_FULL, area.naviDisplayArea)
-        assertEquals(listOf(JaecooClusterNaviPresence.AREA_FULL), layouts)
+    @Test fun `no stale answer after a window replacement`() {
+        request(10)
+        presence.setCarPlayOwnsClusterMap(false)
+        assertNegativeAnswer()
+        presence.setCarPlayOwnsClusterMap(true)
+        advance(500)
+        assertNegativeAnswer()
     }
 
-    @Test
-    fun `presence stop keeps layout listener for meter rebind`() {
-        val layouts = mutableListOf<Int>()
-        JaecooClusterNaviPresence.setClusterMapShown(true)
-        JaecooClusterNaviPresence.setAreaLayoutListener { layouts += it }
+    @Test fun `first well request is not lost while the window attaches`() {
+        presence.setCarPlayOwnsClusterMap(false)
+        request(9)
+        advance(250)
+        presence.setCarPlayOwnsClusterMap(true)
+        advance(150)
+        assertEquals(listOf(9), layouts)
+        assertEquals(listOf(721702, 721699), events.map { it.id })
+    }
 
-        JaecooClusterNaviPresence.stop()
-        JaecooClusterNaviPresence.start(app)
-        JaecooClusterNaviPresence.setClusterMapShown(true)
+    @Test fun `without a map only a negative result is returned`() {
+        presence.setCarPlayOwnsClusterMap(false)
+        request(10)
+        advance(400)
+        assertNegativeAnswer()
+    }
+
+    private fun assertNegativeAnswer() {
+        assertTrue(layouts.isEmpty())
+        assertEquals(listOf(721702, 721699), events.map { it.id })
+        @Suppress("DEPRECATION")
+        assertEquals("false", events.first().payload!!.getParcelable<VDNaviDisplayArea>("data")!!.naviDisplayAreaResult)
+        @Suppress("DEPRECATION")
+        assertEquals("false", events.last().payload!!.getParcelable<VDNaviDisplayCluster>("data")!!.displayCluster)
+    }
+
+    @Test fun `stop unregisters the same endpoint and does not replay on restart`() {
+        request(10)
+        advance(400)
+        val old = callback
+        presence.stop()
+        assertEquals(listOf(listOf(721705), emptyList()), subscriptions)
+        assertEquals(listOf(721702, 721699, 721699), events.map { it.id })
         events.clear()
+        presence.start(app)
+        connection.onServiceConnected(name, service)
+        presence.setCarPlayOwnsClusterMap(true)
+        request(9, old)
+        advance(1000)
+        assertTrue(events.isEmpty())
+        request(9)
+        advance(400)
+        assertEquals(listOf(10, 9), layouts)
+    }
 
-        JaecooClusterNaviPresence.onAreaRequest(10)
-        JaecooClusterNaviPresence.flushPendingAreaAnswerForTest()
+    @Test fun `dead service and synchronous callbacks cannot move the window`() {
+        request(10)
+        connection.onServiceDisconnected(name)
+        connection.onServiceConnected(name, service)
+        request(10, code = 1)
+        advance(500)
+        assertTrue(events.isEmpty())
+        request(9)
+        advance(400)
+        assertEquals(listOf(9), layouts)
+    }
 
-        assertEquals(listOf(10), layouts)
+    @Test fun `wheel subscription leaves circle to the instrument`() {
+        val types = DesaySmsKeys.subscribeEvent().payload!!.getIntArray(VDKey.TYPE)!!
+        assertTrue(VDValueKey.KEYCODE_PLAY_OR_PAUSE !in types)
+        assertTrue(VDValueKey.KEYCODE_VR in types)
+        assertTrue(VDValueKey.KEYCODE_ANSWER_PHONE in types)
+    }
+
+    @Test fun `manual recovery cannot override a real request or force a second area`() {
+        request(9)
+        presence.unfreezeMeter(10)
+        advance(1000)
+        presence.unfreezeMeter(10)
+        advance(1000)
+        assertEquals(listOf(9), layouts)
+        assertEquals(listOf(721702, 721699, 721702, 721699), events.map { it.id })
     }
 }

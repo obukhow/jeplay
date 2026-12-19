@@ -9,7 +9,7 @@ internal object ClusterMusicSettings {
     // JAECOO defaults from exported diplay-settings.json
     fun enabled(context: Context) = prefs(context).getBoolean(PREFIX + "enabled", true)
     fun permanent(context: Context) = prefs(context).getBoolean(PREFIX + "permanent", true)
-    fun x(context: Context) = prefs(context).getInt(PREFIX + "x", 85).coerceIn(5, 95)
+    fun x(context: Context) = prefs(context).getInt(PREFIX + "x", 75).coerceIn(5, 95)
     fun y(context: Context) = prefs(context).getInt(PREFIX + "y", 50).coerceIn(5, 95)
     fun size(context: Context) = prefs(context).getInt(PREFIX + "size", 115).coerceIn(50, 150)
     fun saveEnabled(context: Context, value: Boolean) { prefs(context).edit().putBoolean(PREFIX + "enabled", value).apply() }

@@ -5,7 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Установить JePlay</title>
   <meta name="description" content="Установка JePlay на Jaecoo через Chrome: флешка с флагом ADB, пароль ENCRYPTION, Connect и Install по WebUSB." />
-  <meta name="theme-color" content="#081018" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#081018" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#081018" media="(prefers-color-scheme: dark)" />
   <link rel="stylesheet" href="assets/site.css" />
   <link rel="alternate" hreflang="ru" href="https://jeplay.ru/install.html" />
   <link rel="alternate" hreflang="en" href="https://jeplay.ru/en/install.html" />
@@ -19,9 +21,25 @@
         <strong>JePlay</strong>
         <span>установка</span>
       </a>
-      <div class="nav-links">
+      <input type="checkbox" id="nav-open" class="nav-open-input" />
+      <label for="nav-open" class="nav-toggle" aria-label="Открыть меню" aria-controls="nav-panel" aria-expanded="false">
+        <span class="nav-toggle-bars" aria-hidden="true"></span>
+      </label>
+      <label for="nav-open" class="nav-backdrop" aria-hidden="true"></label>
+      <div class="nav-links" id="nav-panel">
         <a href="index.html">О проекте</a>
-        <a href="install.html" aria-current="page">Установить</a>
+        <a href="install.html" aria-current="page">Установка</a>
+        <a href="index.html#faq">FAQ</a>
+        <div class="nav-dropdown">
+          <button type="button" class="nav-dropdown-toggle" aria-haspopup="true">
+            Утилиты
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+          <div class="nav-dropdown-menu" role="menu">
+            <a href="wifi.html" role="menuitem">Wi‑Fi Manager</a>
+            <a href="automatizator.html" role="menuitem">Автоматизатор</a>
+          </div>
+        </div>
         <div class="lang-switch">
           <button type="button" class="lang-btn" aria-label="Язык / Language" aria-haspopup="true">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -293,6 +311,7 @@
     </div>
   </div>
 
+  <script src="assets/nav.js"></script>
   <script type="module" src="assets/install.bundle.js?v=0.5.7"></script>
 </body>
 </html>

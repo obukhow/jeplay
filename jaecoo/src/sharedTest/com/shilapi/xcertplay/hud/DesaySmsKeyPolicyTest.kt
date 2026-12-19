@@ -28,31 +28,12 @@ class DesaySmsKeyPolicyTest {
     }
 
     @Test
-    fun togglesClusterMapModeOnCircleLongPressOnly() {
-        assertTrue(
-            DesaySmsKeyPolicy.togglesClusterMapMode(
-                VDValueKey.KEYCODE_PLAY_OR_PAUSE,
-                VDValueAction.ACTION_LONG_PRESS,
-            ),
-        )
-        assertFalse(
-            DesaySmsKeyPolicy.togglesClusterMapMode(
-                VDValueKey.KEYCODE_PLAY_OR_PAUSE,
-                VDValueAction.ACTION_LONG_RELEASE,
-            ),
-        )
-        assertFalse(
-            DesaySmsKeyPolicy.togglesClusterMapMode(
-                VDValueKey.KEYCODE_PLAY_OR_PAUSE,
-                VDValueAction.ACTION_RELEASE,
-            ),
-        )
-        assertFalse(
-            DesaySmsKeyPolicy.togglesClusterMapMode(
-                VDValueKey.KEYCODE_VR,
-                VDValueAction.ACTION_LONG_PRESS,
-            ),
-        )
+    fun circleIsNeitherSiriNorACallKey() {
+        val type = VDValueKey.KEYCODE_PLAY_OR_PAUSE
+        for (edge in listOf(VDValueAction.ACTION_LONG_PRESS, VDValueAction.ACTION_LONG_RELEASE, VDValueAction.ACTION_RELEASE)) {
+            assertFalse(DesaySmsKeyPolicy.opensSiri(type, edge))
+            assertEquals(DesaySmsKeyPolicy.CallKeyAction.NONE, DesaySmsKeyPolicy.callKeyAction(type, edge, true))
+        }
     }
 
     @Test

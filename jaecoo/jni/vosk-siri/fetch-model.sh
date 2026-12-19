@@ -4,7 +4,8 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 NAME="vosk-model-small-ru-0.22"
-URL="https://alphacephei.com/vosk/models/${NAME}.zip"
+# Prefer jeplay.ru mirror (alphacephei often stalls from RU / car networks).
+URL="${VOSK_MODEL_URL:-https://jeplay.ru/download/libs/${NAME}.zip}"
 DEST="${1:-$ROOT/$NAME}"
 ZIP="$ROOT/${NAME}.zip"
 

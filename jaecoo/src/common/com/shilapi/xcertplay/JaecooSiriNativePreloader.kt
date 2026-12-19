@@ -22,10 +22,10 @@ import com.shilapi.xcertplay.siri.SiriPhraseModelStore
 import java.lang.ref.WeakReference
 
 /**
- * Background Hey Siri natives (+ speech model) download with a small corner chip —
- * does not block Settings. Call [maybeStart] from the home activity; call
- * [reattach] after [Activity.setContentView] so [DiPlayActivity] re-renders keep
- * the chip visible.
+ * Background Hey Siri natives (+ speech model) download with a small corner chip
+ * (bottom-left) plus an optional Settings status row. Call [maybeStart] from the
+ * home activity; call [reattach] after [Activity.setContentView] so re-renders
+ * keep the chip; call [bindSettingsStatus] from the Siri settings card.
  */
 object JaecooSiriNativePreloader {
     private const val TAG = "JePlay-SiriNative"
@@ -40,6 +40,8 @@ object JaecooSiriNativePreloader {
     private var activityRef: WeakReference<Activity>? = null
     private var messageView: TextView? = null
     private var progressView: ProgressBar? = null
+    private var settingsLabelRef: WeakReference<TextView>? = null
+    private var settingsSpinnerRef: WeakReference<ProgressBar>? = null
 
     /**
      * If Hey Siri is enabled and natives/model are not ready, starts the download
@@ -51,6 +53,7 @@ object JaecooSiriNativePreloader {
         if (SiriNativeLibStore.isReady(app) && SiriPhraseModelStore.isReady(app)) {
             clearChip(activity)
             phase = Phase.IDLE
+            refreshSettingsStatus(activity)
             return
         }
         activityRef = WeakReference(activity)
@@ -70,10 +73,28 @@ object JaecooSiriNativePreloader {
 
     /** Re-add the chip after activity content is rebuilt (Settings render). */
     fun reattach(activity: Activity) {
-        if (phase == Phase.IDLE) return
         if (activity.isFinishing || activity.isDestroyed) return
         activityRef = WeakReference(activity)
+        if (phase == Phase.IDLE) {
+            refreshSettingsStatus(activity)
+            return
+        }
         showChip(activity, downloading = phase != Phase.FAILED)
+        refreshSettingsStatus(activity)
+    }
+
+    /**
+     * Wire the Settings card status row (label + spinner under the download button).
+     * Survives only until the next Settings re-render — call again from the card builder.
+     */
+    fun bindSettingsStatus(label: TextView, spinner: ProgressBar) {
+        settingsLabelRef = WeakReference(label)
+        settingsSpinnerRef = WeakReference(spinner)
+        activityRef?.get()?.let { refreshSettingsStatus(it) }
+            ?: run {
+                // No activity yet — still paint from current phase/packs using the label's context.
+                paintSettingsStatus(label.context, label, spinner)
+            }
     }
 
     enum class DownloadRequest {
@@ -93,6 +114,7 @@ object JaecooSiriNativePreloader {
         if (SiriNativeLibStore.isReady(app) && SiriPhraseModelStore.isReady(app)) {
             clearChip(activity)
             phase = Phase.IDLE
+            refreshSettingsStatus(activity)
             return DownloadRequest.ALREADY_READY
         }
         if (phase == Phase.NATIVES || phase == Phase.MODEL) {
@@ -101,6 +123,7 @@ object JaecooSiriNativePreloader {
         }
         phase = if (SiriNativeLibStore.isReady(app)) Phase.MODEL else Phase.NATIVES
         showChip(activity, downloading = true)
+        refreshSettingsStatus(activity)
         runPipeline(app)
         return DownloadRequest.STARTED
     }
@@ -145,12 +168,20 @@ object JaecooSiriNativePreloader {
             phase = Phase.IDLE
             onReady?.invoke()
             main.post {
-                activityRef?.get()?.let { clearChip(it) }
+                activityRef?.get()?.let {
+                    clearChip(it)
+                    refreshSettingsStatus(it)
+                } ?: refreshSettingsStatus(app)
                 JaecooSiriWake.applySetting(app)
             }
         } else {
             phase = Phase.FAILED
-            main.post { activityRef?.get()?.let { showChip(it, downloading = false) } }
+            main.post {
+                activityRef?.get()?.let {
+                    showChip(it, downloading = false)
+                    refreshSettingsStatus(it)
+                } ?: refreshSettingsStatus(app)
+            }
         }
     }
 
@@ -158,7 +189,10 @@ object JaecooSiriNativePreloader {
         fun finishOk() {
             phase = Phase.IDLE
             main.post {
-                activityRef?.get()?.let { clearChip(it) }
+                activityRef?.get()?.let {
+                    clearChip(it)
+                    refreshSettingsStatus(it)
+                } ?: refreshSettingsStatus(app)
                 Log.i(TAG, "siri packs ready")
                 JaecooSiriWake.applySetting(app)
             }
@@ -167,13 +201,21 @@ object JaecooSiriNativePreloader {
             phase = Phase.FAILED
             main.post {
                 Log.w(TAG, "siri download failed")
-                activityRef?.get()?.let { showChip(it, downloading = false) }
+                activityRef?.get()?.let {
+                    showChip(it, downloading = false)
+                    refreshSettingsStatus(it)
+                } ?: refreshSettingsStatus(app)
             }
         }
 
         if (SiriNativeLibStore.isReady(app)) {
             phase = Phase.MODEL
-            main.post { activityRef?.get()?.let { updateChipMessage(it, model = true) } }
+            main.post {
+                activityRef?.get()?.let {
+                    updateChipMessage(it, model = true)
+                    refreshSettingsStatus(it)
+                }
+            }
             SiriPhraseModelStore.ensureDownloaded(app) { ready ->
                 if (ready) finishOk() else finishFail()
             }
@@ -187,7 +229,12 @@ object JaecooSiriNativePreloader {
                 return@ensureReady
             }
             phase = Phase.MODEL
-            main.post { activityRef?.get()?.let { updateChipMessage(it, model = true) } }
+            main.post {
+                activityRef?.get()?.let {
+                    updateChipMessage(it, model = true)
+                    refreshSettingsStatus(it)
+                }
+            }
             SiriPhraseModelStore.ensureDownloaded(app) { ready ->
                 if (ready) finishOk() else finishFail()
             }
@@ -200,6 +247,7 @@ object JaecooSiriNativePreloader {
         val existing = content.findViewWithTag<View>(CHIP_TAG)
         if (existing != null) {
             bindChip(existing, activity, downloading)
+            existing.bringToFront()
             return
         }
         val density = activity.resources.displayMetrics.density
@@ -232,7 +280,8 @@ object JaecooSiriNativePreloader {
                 setColor(palette.surface)
                 setStroke((1 * density).toInt().coerceAtLeast(1), palette.outline)
             }
-            elevation = 8 * density
+            elevation = 12 * density
+            translationZ = 12 * density
             tag = CHIP_TAG
             addView(spinner)
             addView(label, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
@@ -243,17 +292,19 @@ object JaecooSiriNativePreloader {
         }
         messageView = label
         progressView = spinner
+        // Bottom-left: bottom-right sits under the climate / system chrome on Jaecoo.
         content.addView(
             row,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM or Gravity.END,
+                Gravity.BOTTOM or Gravity.START,
             ).apply {
                 width = (280 * density).toInt()
                 setMargins(margin, margin, margin, margin)
             },
         )
+        row.bringToFront()
         bindChip(row, activity, downloading)
     }
 
@@ -272,13 +323,21 @@ object JaecooSiriNativePreloader {
             chip.setOnClickListener(null)
             chip.isClickable = false
         } else {
-            label?.text = activity.getString(R.string.siri_native_preload_chip_failed)
+            label?.text = failureMessage(activity)
             chip.isClickable = true
             chip.setOnClickListener {
                 phase = Phase.IDLE
-                maybeStart(activity)
+                requestDownload(activity)
             }
         }
+        refreshSettingsStatus(activity)
+    }
+
+    private fun failureMessage(context: Context): String {
+        val detail = SiriPhraseModelStore.lastError
+            ?: SiriNativeLibStore.lastError
+        val base = context.getString(R.string.siri_native_preload_chip_failed)
+        return if (detail.isNullOrBlank()) base else "$base\n$detail"
     }
 
     private fun updateChipMessage(activity: Activity, model: Boolean) {
@@ -293,5 +352,51 @@ object JaecooSiriNativePreloader {
         content.findViewWithTag<View>(CHIP_TAG)?.let { content.removeView(it) }
         messageView = null
         progressView = null
+    }
+
+    private fun refreshSettingsStatus(context: Context) {
+        val label = settingsLabelRef?.get()
+        val spinner = settingsSpinnerRef?.get()
+        if (label == null && spinner == null) return
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            paintSettingsStatus(context, label, spinner)
+        } else {
+            main.post { paintSettingsStatus(context, label, spinner) }
+        }
+    }
+
+    private fun paintSettingsStatus(
+        context: Context,
+        label: TextView?,
+        spinner: ProgressBar?,
+    ) {
+        val app = context.applicationContext
+        val ready = SiriNativeLibStore.isReady(app) && SiriPhraseModelStore.isReady(app)
+        val downloading = phase == Phase.NATIVES || phase == Phase.MODEL
+        when {
+            downloading -> {
+                spinner?.visibility = View.VISIBLE
+                label?.visibility = View.VISIBLE
+                label?.setText(
+                    if (phase == Phase.MODEL) R.string.siri_native_preload_chip_model
+                    else R.string.siri_native_preload_chip,
+                )
+            }
+            phase == Phase.FAILED -> {
+                spinner?.visibility = View.GONE
+                label?.visibility = View.VISIBLE
+                label?.text = failureMessage(context)
+            }
+            ready -> {
+                spinner?.visibility = View.GONE
+                label?.visibility = View.VISIBLE
+                label?.setText(R.string.settings_jaecoo_siri_download_ready)
+            }
+            else -> {
+                spinner?.visibility = View.GONE
+                label?.visibility = View.VISIBLE
+                label?.setText(R.string.settings_jaecoo_siri_download_missing)
+            }
+        }
     }
 }
