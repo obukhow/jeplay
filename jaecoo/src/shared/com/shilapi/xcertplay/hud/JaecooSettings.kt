@@ -17,6 +17,8 @@ object JaecooSettings {
     private const val KEY_ENHANCED_SIRI = "enhanced_siri"
     private const val KEY_CLIMATE_PANEL = "climate_panel"
     private const val KEY_CLIMATE_OEM_COMPONENT = "climate_oem_component"
+    private const val KEY_DOCK_OVERLAP_20 = "dock_overlap_20"
+    private const val KEY_DOCK_FULLSCREEN_SAFE_AREA = "dock_fullscreen_safe_area"
     /**
      * Map scale inside the well. 100 → window equals the 500×620 well; 85 → window =
      * well / 0.85, so the fixed 500×620 hole shows more map without revealing the frame edges.
@@ -180,6 +182,28 @@ object JaecooSettings {
         prefs(context).edit()
             .putString(KEY_CLIMATE_OEM_COMPONENT, component?.trim()?.takeIf { it.isNotEmpty() })
             .commit()
+    }
+
+    /**
+     * Draw CarPlay 20 px into the transparent top of the J8 climate bar.
+     * Off by default so the picture stays at the 110 px navigation inset.
+     */
+    fun dockOverlap20(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_DOCK_OVERLAP_20, false)
+
+    fun setDockOverlap20(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_DOCK_OVERLAP_20, enabled).commit()
+    }
+
+    /**
+     * Give the iPhone the full panel and keep the dock height as a CarPlay safe area.
+     * Off by default so the picture stays above the navigation inset.
+     */
+    fun dockFullscreenSafeArea(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_DOCK_FULLSCREEN_SAFE_AREA, false)
+
+    fun setDockFullscreenSafeArea(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_DOCK_FULLSCREEN_SAFE_AREA, enabled).commit()
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

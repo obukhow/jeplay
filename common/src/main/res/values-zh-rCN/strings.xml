@@ -224,6 +224,10 @@
     <string name="hide_keyboard">隐藏键盘</string>
     <string name="hide_the_car_s_system_bars_while_carplay_is_open">在 DiPlay 与 CarPlay 中隐藏对应的系统栏。</string>
     <string name="hide_the_navigation_bar">隐藏导航栏</string>
+    <string name="settings_j8_dock_overlap">在 Dock 上方多用 20 像素</string>
+    <string name="settings_j8_dock_overlap_description">把 CarPlay 画高 20 像素，画进 J8 空调栏顶部的透明区域。会重新连接 CarPlay。</string>
+    <string name="settings_j8_dock_fullscreen_safe_area">全屏并把 Dock 留作安全区</string>
+    <string name="settings_j8_dock_fullscreen_safe_area_description">把完整屏幕分辨率交给 iPhone，并把 Dock 高度留作安全区：地图可以画到栏下，CarPlay 按钮和其他控件留在上方。会重新连接 CarPlay。</string>
     <string name="hide_the_status_bar">隐藏状态栏</string>
     <string name="hide_top_bar">隐藏顶部状态栏</string>
     <string name="hotspot_name">热点名称</string>
@@ -572,7 +576,7 @@
     <string name="widget_hours_minutes">%1$d 小时 %2$02d 分钟</string>
     <string name="center_map_card">中控屏上的仪表盘地图</string>
     <string name="shows_the_iphone_s_cluster_map_virtual_stream_description">向 iPhone 申请独立的 CarPlay 仪表/桌面地图流（Stream 111），供无液晶仪表车机的中控桌面悬浮卡片或第三方桌面内嵌使用。</string>
-    <string name="center_map_card_virtual_description">在中控屏桌面上显示标准 16:9 比例的浮动地图卡片，比例自然不再呈细长条状，支持随意拖拽与双指缩放。</string>
+    <string name="center_map_card_virtual_description">在中控屏上显示 16:9 浮动地图。仪表盘地图关闭时也可使用，此时不会在仪表盘上绘制地图。需要“显示在其他应用上层”权限。</string>
     <string name="center_map_auto_hide">离开桌面时自动隐藏卡片</string>
     <string name="center_map_auto_hide_description">打开音乐、倒车影像、全屏设置等应用时自动隐藏悬浮窗，返回桌面时自动恢复</string>
     <string name="center_map_auto_hide_active">离开桌面自动隐藏：已开启（使用情况访问权限 / 无障碍服务）</string>
@@ -584,7 +588,7 @@
     <string name="center_map_usage_missing">使用情况访问权限：未允许，因此卡片会显示在所有应用上层。通过 ADB：adb shell appops set %1$s GET_USAGE_STATS allow</string>
     <string name="center_map_no_permission_screen">此车机没有该权限的设置界面，请通过 ADB 允许。</string>
     <string name="launcher_map_sharing">与其他启动器共享实时地图</string>
-    <string name="launcher_map_sharing_description">支持 DiPlay 的启动器可以在自己的主屏幕中显示实时仪表盘地图。默认关闭，因为开启后车机上的任何应用都可以请求该地图。详见 docs/LAUNCHER_INTEGRATION.md。</string>
+    <string name="launcher_map_sharing_description">向 iPhone 请求实时地图，并允许支持 DiPlay 的启动器在自己的主屏幕中显示它，即使仪表盘地图已关闭。此时不会在仪表盘上绘制地图。默认关闭，因为开启后车机上的任何应用都可以请求该地图。详见 docs/LAUNCHER_INTEGRATION.md。</string>
     <string name="usb_auto_confirm_status_on">USB 弹窗自动确认：已开启</string>
     <string name="usb_auto_confirm_dialog_msg">开启自动确认需要无障碍服务支持。比亚迪车机通常无法直接从系统设置中开启。\n\n此次设置还会为桌面地图申请使用情况访问权限和悬浮窗权限，并保留现有无障碍服务。\n\n是否通过车机本地 ADB 申请这三项权限？</string>
     <string name="usb_auto_confirm_active_hint">✓ 无障碍服务已激活（连接 iPhone 时将自动确认）</string>

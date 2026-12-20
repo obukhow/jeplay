@@ -32,6 +32,9 @@ binds the meter and CarLan listeners **without** a Presentation on display #2.
 `CarPlayHostActivity.ensureClusterPresentation` attaches the real map window.
 Only a real map window can answer `DisplayCluster=true`. Attaching a window,
 restarting HUD guidance or reconnecting CarLan does not send an area response.
+Launcher sharing or the centre-screen card can request the CarPlay map stream
+while the cluster map is off; that path does not start this placeholder and
+does not answer `DisplayCluster=true`.
 
 ## Geometry
 

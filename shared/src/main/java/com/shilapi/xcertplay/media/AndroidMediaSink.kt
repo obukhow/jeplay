@@ -816,7 +816,10 @@ class AndroidMediaSink(
     private fun videoDecoder(type: Int): VideoDecoder = synchronized(videoOwnershipLock) {
         videoDecoders[type] ?: run {
             // A decoder that replaces a closed one picks up the stream's codec configuration.
-            val decoder = newVideoDecoder(type, surfaces[type] ?: defaultSurface, startImmediately = false)
+            // Only the main screen may fall back to the activity surface. Stream 111 without a
+            // cluster window stays surfaceless; copies of that map use mirror decoders.
+            val output = surfaces[type] ?: defaultSurface.takeIf { type == MAIN_SCREEN_TYPE }
+            val decoder = newVideoDecoder(type, output, startImmediately = false)
             videoDecoders[type] = decoder
             lastVideoConfig[type]?.let { (codec, data) -> decoder.configure(codec, data) }
             decoder.start()

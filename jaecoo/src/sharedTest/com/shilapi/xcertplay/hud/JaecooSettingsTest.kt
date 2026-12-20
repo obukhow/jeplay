@@ -97,6 +97,28 @@ class JaecooSettingsTest {
         assertFalse(JaecooSettings.climatePanel(app))
     }
 
+    @Test fun dockOverlap20DefaultsOff() {
+        assertFalse(JaecooSettings.dockOverlap20(app))
+    }
+
+    @Test fun dockOverlap20Persists() {
+        JaecooSettings.setDockOverlap20(app, true)
+        assertTrue(JaecooSettings.dockOverlap20(app))
+        JaecooSettings.setDockOverlap20(app, false)
+        assertFalse(JaecooSettings.dockOverlap20(app))
+    }
+
+    @Test fun dockFullscreenSafeAreaDefaultsOff() {
+        assertFalse(JaecooSettings.dockFullscreenSafeArea(app))
+    }
+
+    @Test fun dockFullscreenSafeAreaPersists() {
+        JaecooSettings.setDockFullscreenSafeArea(app, true)
+        assertTrue(JaecooSettings.dockFullscreenSafeArea(app))
+        JaecooSettings.setDockFullscreenSafeArea(app, false)
+        assertFalse(JaecooSettings.dockFullscreenSafeArea(app))
+    }
+
     @Test fun climateOemComponentPersists() {
         assertEquals(null, JaecooSettings.climateOemComponent(app))
         JaecooSettings.setClimateOemComponent(app, "com.desaysv.svhvac/.MainActivity")

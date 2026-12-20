@@ -14,7 +14,7 @@ updating when we learn more): **[docs/](docs/)**.
 |------|--------|
 | App name / APK | `JePlay` → artifact `JePlay-<versionName>.apk` |
 | `applicationId` | `ru.jeplay.app` (not upstream `com.shihab.diplay`) |
-| `versionName` | `0.2.21.99` — first three digits track DiPlay upstream; **fourth** is the JePlay-only patch |
+| `versionName` | `0.2.21.101` — first three digits track DiPlay upstream; **fourth** is the JePlay-only patch |
 | `versionCode` | `upstreamCode * 100 + jeplayPatch` (e.g. DiPlay `40` → `4013`) |
 
 When merging a new DiPlay release (e.g. `0.2.22` / code `41`), bump the first three
@@ -34,8 +34,8 @@ Full release steps (bump → assemble → FTP → git tag/push): [deploy.md](dep
 Server layout example:
 
 ```text
-jeplay.ru/version.txt          →  0.2.21.99
-jeplay.ru/download/JePlay-0.2.21.99.apk
+jeplay.ru/version.txt          →  0.2.21.101
+jeplay.ru/download/JePlay-0.2.21.101.apk
 jeplay.ru/download/SHA256SUMS.txt   (optional)
 ```
 
@@ -156,7 +156,9 @@ Roundabout: exits 1–4 → directional `22/23/21/24` (RHD); exits 5–10 → nu
    Code: `JaecooSoftApStarter.kt`, `JaecooSoftApCredentials.kt`. Details:
    [docs/SOFTAP-WIRELESS.md](docs/SOFTAP-WIRELESS.md).
 3. **Dashboard** — CarPlay instrument-cluster scene (stream 111) on a presentation
-   display (unchanged).
+   display. Launcher sharing or the centre-screen card can request that stream
+   while the cluster map is off; that path does not open display #2 or claim
+   «карта есть». See [docs/CLUSTER-WELL.md](docs/CLUSTER-WELL.md).
 
 Lane glyphs: CarPlay `0x5204` → event 721697 (`VDNaviLaneInfo`), angles mapped through
 the Desay Gaode-style icon table (`DesayLaneIcons`). Requires Identify to advertise
@@ -184,6 +186,14 @@ otherwise iOS never sends lane frames.
 17. Telephony (car-confirmed ≥ 0.2.21.68): `MIC` + HFP hold-off; downlink
     `cp_phone`/`key_source_id=63` → BUS03/PhoneVolume; SMS prev/next → hang up /
     answer. [docs/AUDIO-PHONE-CALLS.md](docs/AUDIO-PHONE-CALLS.md)
+18. J8 climate-dock overlap is hidden. The 20 px setting never drew under the dock
+    on this firmware, and a saved on value is ignored.
+    [docs/OTHER-DECISIONS.md](docs/OTHER-DECISIONS.md)
+19. J8 full screen with dock safe area (opt-in, Display): iPhone gets 1920×720;
+    dock height is a CarPlay safe area so buttons stay above the bar, while the map
+    and backgrounds may paint under it. The activity window stays clipped at the
+    dock, so this layout is shown in an activity panel. Reconnects.
+    [docs/OTHER-DECISIONS.md](docs/OTHER-DECISIONS.md)
 
 ## In-car audio routing check (nav → headrest)
 

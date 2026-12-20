@@ -860,6 +860,13 @@ object AirPlayPersistence {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_CLUSTER_MAP, enabled).apply()
     }
 
+    /**
+     * The iPhone must send the dashboard map stream when it is shown on the cluster, or when a
+     * centre-screen card or another launcher is allowed to show that same map.
+     */
+    fun needsClusterStream(context: Context): Boolean =
+        loadClusterMapEnabled(context) || loadLauncherMapSharing(context) || loadCenterMapOverlay(context)
+
     /** The dashboard map as a card on the centre screen while DiPlay is in the background. */
     fun loadCenterMapOverlay(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_CENTER_MAP_OVERLAY, false)

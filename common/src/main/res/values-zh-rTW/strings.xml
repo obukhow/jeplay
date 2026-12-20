@@ -223,6 +223,10 @@
     <string name="hide_keyboard">隱藏鍵盤</string>
     <string name="hide_the_car_s_system_bars_while_carplay_is_open">在 DiPlay 與 CarPlay 中隱藏對應的系統列。</string>
     <string name="hide_the_navigation_bar">隱藏導覽列</string>
+    <string name="settings_j8_dock_overlap">在 Dock 上方多用 20 像素</string>
+    <string name="settings_j8_dock_overlap_description">把 CarPlay 畫高 20 像素，畫進 J8 空調列頂部的透明區域。會重新連線至 CarPlay。</string>
+    <string name="settings_j8_dock_fullscreen_safe_area">全螢幕並把 Dock 留作安全區</string>
+    <string name="settings_j8_dock_fullscreen_safe_area_description">把完整螢幕解析度交給 iPhone，並把 Dock 高度留作安全區：地圖可以畫到列下，CarPlay 按鈕和其他控制項留在上方。會重新連線至 CarPlay。</string>
     <string name="hide_the_status_bar">隱藏狀態列</string>
     <string name="hide_top_bar">隱藏頂部狀態列</string>
     <string name="hotspot_name">熱點名稱</string>
@@ -571,7 +575,7 @@
     <string name="widget_hours_minutes">%1$d 小時 %2$02d 分鐘</string>
     <string name="center_map_card">中控螢幕上的儀表板地圖</string>
     <string name="shows_the_iphone_s_cluster_map_virtual_stream_description">向 iPhone 申請獨立的 CarPlay 儀表/桌面地圖串流（Stream 111），供無液晶儀表車機的中控桌面浮動卡片或第三方桌面內嵌使用。</string>
-    <string name="center_map_card_virtual_description">在中控螢幕桌面上顯示標準 16:9 比例的浮動地圖卡片，比例自然不再呈細長條狀，支援隨意拖曳與雙指縮放。</string>
+    <string name="center_map_card_virtual_description">在中控螢幕上顯示 16:9 浮動地圖。儀表板地圖關閉時也可使用，此時不會在儀表板上繪製地圖。需要“顯示在其他App上層”權限。</string>
     <string name="center_map_auto_hide">離開桌面時自動隱藏卡片</string>
     <string name="center_map_auto_hide_description">開啟音樂、倒車影像、全螢幕設定等App時自動隱藏浮動視窗，返回桌面時自動恢復</string>
     <string name="center_map_auto_hide_active">離開桌面自動隱藏：已開啟（使用狀況存取權限 / 輔助使用服務）</string>
@@ -583,7 +587,7 @@
     <string name="center_map_usage_missing">使用情況存取權：未允許，因此資訊卡會顯示在所有應用程式上層。透過 ADB：adb shell appops set %1$s GET_USAGE_STATS allow</string>
     <string name="center_map_no_permission_screen">此車機沒有該權限的設定介面，請透過 ADB 允許。</string>
     <string name="launcher_map_sharing">與其他啟動器共用即時地圖</string>
-    <string name="launcher_map_sharing_description">支援 DiPlay 的啟動器可以在自己的主螢幕中顯示即時儀表板地圖。預設關閉，因為開啟後車機上的任何App都可以請求該地圖。詳見 docs/LAUNCHER_INTEGRATION.md。</string>
+    <string name="launcher_map_sharing_description">向 iPhone 要求即時地圖，並允許支援 DiPlay 的啟動器在自己的主螢幕中顯示它，即使儀表板地圖已關閉。此時不會在儀表板上繪製地圖。預設關閉，因為開啟後車機上的任何App都可以請求該地圖。詳見 docs/LAUNCHER_INTEGRATION.md。</string>
     <string name="adb_cluster_activity_label">儀表地圖</string>
     <string name="adb_cluster_activity_mode">DiLink 4 儀表影片（ADB，實驗性）</string>
     <string name="adb_cluster_activity_description">透過內建ADB直接在已驗證儀表副螢幕啟動地圖。請先授權ADB，再重新連線iPhone。</string>

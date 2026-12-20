@@ -318,6 +318,7 @@ class CarPlayHostActivity : ComponentActivity() {
         }
 
     // The full-window viewport stays independent of the letterboxed SurfaceView dimensions.
+    private var contentRoot: FrameLayout? = null
     private var videoView: View? = null
     private var blackCornerOverlay: CarPlayBlackCornerOverlay? = null
     private var pendingIphoneCornerMask: Pair<AirPlaySession, Pair<ByteArray, Int>>? = null
@@ -525,6 +526,9 @@ class CarPlayHostActivity : ComponentActivity() {
     private var sessionDock: CarPlayDock? = null
     private var hideTopBar = true
     private var hideBottomBar = true
+    private var dockOverlap20 = false // JAECOO: J8 climate-bar crown
+    private var dockFullscreenSafeArea = false // JAECOO: full panel, dock as safe area
+    private var sessionDockFullscreenSafeArea = false // JAECOO
     private var temporarySystemBarsEnabled = false
     private var temporarySystemBarsVisible = false
     private val hideTemporarySystemBars = Runnable {
@@ -915,6 +919,8 @@ class CarPlayHostActivity : ComponentActivity() {
         rightHandDrive = AirPlayPersistence.loadRightHandDrive(this)
         hideTopBar = AirPlayPersistence.loadHideTopBar(this)
         hideBottomBar = AirPlayPersistence.loadHideBottomBar(this)
+        dockOverlap20 = JaecooDockOverlap.enabled() // JAECOO
+        dockFullscreenSafeArea = JaecooDockOverlap.fullscreenSafeAreaEnabled(this) // JAECOO
         temporarySystemBarsEnabled = AirPlayPersistence.loadTemporarySystemBars(this)
         harmanFullscreenEnabled = AirPlayPersistence.loadHarmanFullscreen(this)
         safeAreaDrawOutside = AirPlayPersistence.loadSafeAreaDrawOutside(this)
@@ -1219,12 +1225,18 @@ class CarPlayHostActivity : ComponentActivity() {
             val savedHideTopBar = AirPlayPersistence.loadHideTopBar(this)
             val savedHideBottomBar = AirPlayPersistence.loadHideBottomBar(this)
             val savedHarmanFullscreen = AirPlayPersistence.loadHarmanFullscreen(this)
+            val savedDockOverlap20 = JaecooDockOverlap.enabled() // JAECOO
+            val savedDockFullscreenSafeArea = JaecooDockOverlap.fullscreenSafeAreaEnabled(this) // JAECOO
             systemBarsChanged = hideTopBar != savedHideTopBar ||
                 hideBottomBar != savedHideBottomBar ||
-                harmanFullscreenEnabled != savedHarmanFullscreen
+                harmanFullscreenEnabled != savedHarmanFullscreen ||
+                dockOverlap20 != savedDockOverlap20 ||
+                dockFullscreenSafeArea != savedDockFullscreenSafeArea
             hideTopBar = savedHideTopBar
             hideBottomBar = savedHideBottomBar
             harmanFullscreenEnabled = savedHarmanFullscreen
+            dockOverlap20 = savedDockOverlap20
+            dockFullscreenSafeArea = savedDockFullscreenSafeArea
         }
         maybeStartCarPlay()
         applyFullscreenMode()
@@ -1537,7 +1549,10 @@ class CarPlayHostActivity : ComponentActivity() {
         adbClusterConfigured = false
         clusterStreamOnDisplay = false
         requestedSmallWindowForStream = null
-        if (!AirPlayPersistence.loadClusterMapEnabled(this)) return null
+        if (!AirPlayPersistence.needsClusterStream(this)) return null
+        // Sharing or the centre card can ask for the map without drawing it on the cluster.
+        // A physical cluster display, including Jaecoo display #2, must not size that stream.
+        if (!AirPlayPersistence.loadClusterMapEnabled(this)) return virtualClusterStream()
         if (AdbClusterRouter.enabled(this) && ClusterActivityOutput.hasConfirmedRoute()) {
             adbClusterConfigured = true
             clusterStreamOnDisplay = true
@@ -1637,6 +1652,11 @@ class CarPlayHostActivity : ComponentActivity() {
         }
         // Fallback for head units without physical cluster projection (e.g. DiLink 3.0/3.5 without digital cluster):
         // Provide standard virtual cluster stream (1280x720, 16:9 aspect) for CenterMapOverlay and MapEmbedService.
+        return virtualClusterStream()
+    }
+
+    /** 16:9 dashboard map for the centre card and launchers, with no cluster window. */
+    private fun virtualClusterStream(): AirPlayDisplayConfig {
         MapMirrors.streamAspect = MapMirrors.VIRTUAL_STREAM_ASPECT
         return CarPlayClusterDisplay.config(
             widthPixels = 1280,
@@ -1829,6 +1849,7 @@ class CarPlayHostActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        JaecooDockPanel.hide(this, contentRoot) // JAECOO: the panel must not cover the next app
         cancelTemporarySystemBars()
         hostAppearanceResumed = false
         updateCallPopupGuard()
@@ -1856,7 +1877,7 @@ class CarPlayHostActivity : ComponentActivity() {
     /** Shows the dashboard map as a card on the centre screen while DiPlay is in the background. */
     private fun showCenterMap() {
         if (isDestroyed || shuttingDown.get() || sink == null || isActivityStarted) return
-        if (!AirPlayPersistence.loadCenterMapOverlay(this) || !AirPlayPersistence.loadClusterMapEnabled(this)) return
+        if (!AirPlayPersistence.loadCenterMapOverlay(this)) return
         if (!AirPlayPersistence.loadCenterMapFollowsDashboard(this)) return
         if (MapMirrors.launcherShowsMap) return // the launcher has the map on its own screen
         // Without the stream the card would stay black; it follows once the stream starts.
@@ -1936,6 +1957,7 @@ class CarPlayHostActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        JaecooDockPanel.hide(this, contentRoot) // JAECOO
         mainHandler.removeCallbacks(hideTemporarySystemBars)
         discardLastPicture()
         if (pictureCopyThreadStarted) pictureCopyThread.quitSafely()
@@ -1988,6 +2010,12 @@ class CarPlayHostActivity : ComponentActivity() {
 
     private fun buildContentView(): View {
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        contentRoot = root
+        // JAECOO: J8 dock overlap pads this root while the climate bar stays visible.
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            applyJaecooDockOverlapInsets(insets)
+            insets
+        }
         val video = TextureView(this).apply {
             isOpaque = false
             surfaceTextureListener = textureListener
@@ -2151,7 +2179,14 @@ class CarPlayHostActivity : ComponentActivity() {
         }
         ViewCompat.setOnApplyWindowInsetsListener(viewport) { _, insets ->
             val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            viewport.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            // JAECOO: the CarPlay root already keeps part of the J8 dock inset.
+            val parent = viewport.parent as? View
+            viewport.setPadding(
+                (safe.left - (parent?.paddingLeft ?: 0)).coerceAtLeast(0),
+                (safe.top - (parent?.paddingTop ?: 0)).coerceAtLeast(0),
+                (safe.right - (parent?.paddingRight ?: 0)).coerceAtLeast(0),
+                (safe.bottom - (parent?.paddingBottom ?: 0)).coerceAtLeast(0),
+            )
             viewport.post { updatePreparationLayout() }
             insets
         }
@@ -2855,6 +2890,7 @@ class CarPlayHostActivity : ComponentActivity() {
             })
             settingsMenu = replacement
             parent.addView(replacement, index, FrameLayout.LayoutParams(-1, -1))
+            insetJaecooDockChrome() // JAECOO: the rebuilt sheet would otherwise cover the dock
             replacement.post {
                 if (focusDescription != null) {
                     findDescendants(replacement).firstOrNull {
@@ -5031,16 +5067,20 @@ class CarPlayHostActivity : ComponentActivity() {
         }
         appendLog("CarPlay size=${CarPlayUiScale.label(uiScalePercent)} canvas=${scaledDisplay.widthPixels}x${scaledDisplay.heightPixels}")
         val nativeMasks = blackCornerRadiusDp == CarPlayBlackCornerOverlay.IPHONE_MASK
-        val disableSafeArea = mainDisplayDisableSafeArea || nativeMasks
+        val dockSafeArea = jaecooDockFullscreenSafeAreaApplies() // JAECOO
+        val disableSafeArea = (mainDisplayDisableSafeArea || nativeMasks) && !dockSafeArea
+        val mappedSafeArea = if (disableSafeArea) null else AirPlaySafeArea.toInsets(
+            mapping = AirPlayPersistence.loadSafeAreaRect(this, size.width, size.height),
+            activityWidthPixels = size.width,
+            activityHeightPixels = size.height,
+            displayWidthPixels = scaledDisplay.widthPixels,
+            displayHeightPixels = scaledDisplay.heightPixels,
+        )
         val display = scaledDisplay.copy(
-            safeArea = if (disableSafeArea) null else AirPlaySafeArea.toInsets(
-                mapping = AirPlayPersistence.loadSafeAreaRect(this, size.width, size.height),
-                activityWidthPixels = size.width,
-                activityHeightPixels = size.height,
-                displayWidthPixels = scaledDisplay.widthPixels,
-                displayHeightPixels = scaledDisplay.heightPixels,
+            safeArea = if (mappedSafeArea == null) null else jaecooDockSafeArea(mappedSafeArea, size, scaledDisplay.heightPixels),
+            safeAreaDrawOutside = JaecooDockOverlap.drawOutsideSafeArea( // JAECOO
+                dockSafeArea, nativeMasks, safeAreaDrawOutside,
             ),
-            safeAreaDrawOutside = if (nativeMasks) false else safeAreaDrawOutside,
             mainDisplayCornerMasks = if (disableSafeArea) true else null,
             mainDisplayDisableSafeArea = disableSafeArea,
             useIphoneCornerMask = nativeMasks,
@@ -5235,6 +5275,14 @@ class CarPlayHostActivity : ComponentActivity() {
         }
         val size = currentActivitySize() ?: return getString(R.string.safe_area_waiting_for_activity_size)
         val mapping = AirPlayPersistence.loadSafeAreaRect(this, size.width, size.height)
+        // JAECOO: the stored rect can be the full panel; the dock inset is applied at handshake.
+        if (mapping == null && jaecooDockFullscreenSafeAreaApplies()) {
+            val dock = jaecooDockHeightPx().coerceIn(0, (size.height - 1).coerceAtLeast(0))
+            return getString(
+                R.string.safe_area_mapping_summary,
+                size.width, size.height - dock, 0, 0, size.width, size.height,
+            )
+        }
         return if (mapping == null) {
             "${getString(R.string.safe_area_full_screen_at)}${size.width} x ${size.height}"
         } else {
@@ -5594,6 +5642,7 @@ class CarPlayHostActivity : ComponentActivity() {
         updateClusterMapShown()
         sink = snapshot.sink
         sessionDisplay = snapshot.display
+        sessionDockFullscreenSafeArea = jaecooDockFullscreenSafeAreaApplies() // JAECOO
         resetSidePanel()
         if (snapshot.display.viewAreas?.let { it.kindOf(it.current) == CarPlayViewAreas.Kind.SIDE_PANEL } == true) {
             // The live stream can outlast its Activity. Restore the Android view covering its
@@ -5763,6 +5812,7 @@ class CarPlayHostActivity : ComponentActivity() {
             statusBarShown = statusBarShown(),
         )
         sessionDisplay = display
+        sessionDockFullscreenSafeArea = jaecooDockFullscreenSafeAreaApplies() // JAECOO
         videoView?.let { updateVideoLayout(it.width, it.height) }
         CarPlayBackgroundSession.store(next, renderer, size.width, size.height, this, display) { completion ->
             runOnUiThread {
@@ -5979,6 +6029,12 @@ class CarPlayHostActivity : ComponentActivity() {
         val display = sessionDisplay ?: return false
         if (display.rotation != displayRotation()) return true
         if (display.hideTopBar != hideTopBar || display.hideBottomBar != hideBottomBar) return true
+        // JAECOO: 20 px dock overlap is below the aspect threshold used for PiP.
+        if (newSize != null && display.windowHeight > 0 &&
+            kotlin.math.abs(newSize.height - display.windowHeight) == JaecooDockOverlap.EXTRA_PIXELS) {
+            return true
+        }
+        if (jaecooDockFullscreenSafeAreaApplies() != sessionDockFullscreenSafeArea) return true // JAECOO
         if (newSize != null && newSize.width > 0 && newSize.height > 0 &&
             display.windowWidth > 0 && display.windowHeight > 0) {
             // The negotiated canvas may be square to support screen rotation; compare the
@@ -6251,6 +6307,7 @@ class CarPlayHostActivity : ComponentActivity() {
             parent.removeView(previous)
             settingsMenu = buildSettingsMenu()
             parent.addView(settingsMenu, index, FrameLayout.LayoutParams(-1, -1))
+            insetJaecooDockChrome() // JAECOO: opening the sheet rebuilds it without the dock inset
         }
         menuOpen = true
         updateCallPopupGuard()
@@ -6509,6 +6566,31 @@ class CarPlayHostActivity : ComponentActivity() {
         })
     }
 
+    private fun jaecooDockFullscreenSafeAreaApplies(): Boolean =
+        JaecooDockOverlap.fullscreenApplies(
+            hideBottomBar && !isMultiWindowActive(),
+            isMultiWindowActive(),
+            dockFullscreenSafeArea,
+        )
+
+    private fun jaecooDockHeightPx(): Int {
+        val live = ViewCompat.getRootWindowInsets(window.decorView)
+            ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+        return if (live > 0) live else systemDimension("navigation_bar_height")
+    }
+
+    private fun jaecooDockSafeArea(
+        mapped: com.shilapi.xcertplay.airplay.AirPlayInsets,
+        size: DisplaySize,
+        displayHeight: Int,
+    ): com.shilapi.xcertplay.airplay.AirPlayInsets {
+        if (!jaecooDockFullscreenSafeAreaApplies()) return mapped
+        val dockInset = JaecooDockOverlap.scaledDockInset(jaecooDockHeightPx(), size.height, displayHeight)
+        return mapped.copy(
+            bottom = JaecooDockOverlap.reservedBottomInset(mapped.bottom, dockInset, displayHeight),
+        )
+    }
+
     /** A dimension of the platform's own resources in pixels, or 0 when this build has none by [name]. */
     private fun systemDimension(name: String): Int {
         val id = resources.getIdentifier(name, "dimen", "android")
@@ -6576,10 +6658,10 @@ class CarPlayHostActivity : ComponentActivity() {
 
     private fun attachSurface(surface: Surface) {
         sink?.setSurface(SCREEN_TYPE_MAIN, surface)
+        // Never draw stream 111 on the main CarPlay surface. Without a cluster window the
+        // centre card and launchers show the map through their own mirror decoders.
         if (AirPlayPersistence.loadClusterMapEnabled(this)) {
             clusterSurface?.let { sink?.setSurface(SCREEN_TYPE_ALT, it) }
-        } else {
-            sink?.setSurface(SCREEN_TYPE_ALT, surface)
         }
     }
 
@@ -6845,6 +6927,8 @@ class CarPlayHostActivity : ComponentActivity() {
             // The OEM-specific bit must be written last: the standard insets controller does not preserve it.
             HarmanFullscreenCompat.apply(window)
             harmanFullscreenApplied = true
+            applyJaecooDockOverlapInsets() // JAECOO: Harman uses the full window.
+            syncJaecooDockPanel() // JAECOO
             return
         }
         if (harmanFullscreenApplied) {
@@ -6853,7 +6937,14 @@ class CarPlayHostActivity : ComponentActivity() {
         }
         val hideTop = hideTopBar && !multiWindow
         val hideBottom = hideBottomBar && !multiWindow
-        WindowCompat.setDecorFitsSystemWindows(window, !(hideTop && hideBottom))
+        val dockFullscreen = JaecooDockOverlap.fullscreenApplies( // JAECOO
+            hideBottom, multiWindow, dockFullscreenSafeArea,
+        )
+        val dockOverlap = !dockFullscreen && JaecooDockOverlap.applies( // JAECOO
+            hideBottom, multiWindow, temporarySystemBarsVisible, dockOverlap20,
+        )
+        val drawsUnderDock = JaecooDockOverlap.drawsUnderDock(dockFullscreen, dockOverlap)
+        WindowCompat.setDecorFitsSystemWindows(window, if (drawsUnderDock) false else !(hideTop && hideBottom))
         val controller = WindowInsetsControllerCompat(window, window.decorView)
         val peek = temporarySystemBarsVisible && !multiWindow && !harmanFullscreenEnabled
         if (hideTop && !peek) {
@@ -6868,6 +6959,83 @@ class CarPlayHostActivity : ComponentActivity() {
         }
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        applyJaecooDockOverlapInsets() // JAECOO
+        ViewCompat.requestApplyInsets(window.decorView)
+        JaecooDockOverlap.applyUnderDockLayout(window, drawsUnderDock) // JAECOO: write after the insets controller
+        val underDock = drawsUnderDock
+        window.decorView.post { // JAECOO: the insets controller can clear layout flags on the next pass
+            if (!harmanFullscreenEnabled) JaecooDockOverlap.applyUnderDockLayout(window, underDock)
+        }
+        syncJaecooDockPanel() // JAECOO: activity windows stay clipped at the dock
+    }
+
+    /** Host CarPlay in an activity panel so the picture can paint under the J8 dock. */
+    private fun syncJaecooDockPanel() {
+        val multiWindow = isMultiWindowActive()
+        val hideBottom = hideBottomBar && !multiWindow
+        val fullscreen = !harmanFullscreenEnabled && JaecooDockOverlap.fullscreenApplies(
+            hideBottom, multiWindow, dockFullscreenSafeArea,
+        )
+        val overlap = !harmanFullscreenEnabled && !fullscreen && JaecooDockOverlap.applies(
+            hideBottom, multiWindow, temporarySystemBarsVisible, dockOverlap20,
+        )
+        JaecooDockPanel.sync(
+            this,
+            contentRoot,
+            JaecooDockOverlap.usesDockPanel(fullscreen, overlap),
+        )
+        insetJaecooDockChrome()
+    }
+
+    /** Keep the CarPlay settings sheet and safe-area editor above the dock. */
+    private fun insetJaecooDockChrome() {
+        val bottom = if (JaecooDockPanel.shown) jaecooDockHeightPx() else 0
+        for (view in listOfNotNull(settingsMenu, safeAreaEditor)) {
+            val params = view.layoutParams as? FrameLayout.LayoutParams ?: continue
+            if (params.bottomMargin == bottom) continue
+            params.bottomMargin = bottom
+            view.layoutParams = params
+        }
+    }
+
+    /** Pads the CarPlay root so the picture can use 20 px of the J8 climate-bar crown. */
+    private fun applyJaecooDockOverlapInsets(
+        insets: WindowInsetsCompat? = ViewCompat.getRootWindowInsets(window.decorView),
+    ) {
+        val root = contentRoot ?: return
+        // JAECOO: a dock panel reports its own insets; the dock height still comes from the activity.
+        val windowInsets = if (JaecooDockPanel.shown) {
+            ViewCompat.getRootWindowInsets(window.decorView) ?: insets
+        } else {
+            insets
+        }
+        val multiWindow = isMultiWindowActive()
+        val hideBottom = hideBottomBar && !multiWindow
+        val fullscreen = !harmanFullscreenEnabled && JaecooDockOverlap.fullscreenApplies(
+            hideBottom, multiWindow, dockFullscreenSafeArea,
+        )
+        val overlap = !harmanFullscreenEnabled && !fullscreen && JaecooDockOverlap.applies(
+            hideBottom, multiWindow, temporarySystemBarsVisible, dockOverlap20,
+        )
+        val top: Int
+        val bottom: Int
+        if ((!fullscreen && !overlap) || windowInsets == null) {
+            top = 0
+            bottom = 0
+        } else {
+            val bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            top = if (hideTopBar && !multiWindow) 0 else bars.top
+            bottom = if (fullscreen) 0 else JaecooDockOverlap.bottomPadding(
+                windowInsets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom,
+            )
+        }
+        if (root.paddingTop != top || root.paddingBottom != bottom ||
+            root.paddingLeft != 0 || root.paddingRight != 0) {
+            root.setPadding(0, top, 0, bottom)
+        }
+        if (!harmanFullscreenEnabled) { // JAECOO: Harman writes its own system-ui flags.
+            JaecooDockOverlap.applyUnderDockLayout(window, fullscreen || overlap)
+        }
     }
 
     /** Temporary reveal without persisting bar visibility or changing AirPlay's negotiated size. */

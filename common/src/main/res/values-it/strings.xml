@@ -227,6 +227,10 @@
     <string name="hide_keyboard">Nascondi tastiera</string>
     <string name="hide_the_car_s_system_bars_while_carplay_is_open">Nascondi la barra di sistema selezionata in DiPlay e in CarPlay.</string>
     <string name="hide_the_navigation_bar">Nascondi la barra di navigazione</string>
+    <string name="settings_j8_dock_overlap">Usa 20 pixel extra sopra il dock</string>
+    <string name="settings_j8_dock_overlap_description">Disegna CarPlay 20 pixel più in alto, nella parte trasparente superiore della barra clima del J8. Riconnette CarPlay.</string>
+    <string name="settings_j8_dock_fullscreen_safe_area">Schermo intero con area sicura del dock</string>
+    <string name="settings_j8_dock_fullscreen_safe_area_description">Invia all’iPhone l’intera risoluzione dello schermo e tiene l’altezza del dock come area sicura: la mappa può entrare sotto la barra, mentre pulsanti e altri controlli CarPlay restano sopra. Riconnette CarPlay.</string>
     <string name="hide_the_status_bar">Nascondi la barra di stato</string>
     <string name="hide_top_bar">Nascondi barra superiore</string>
     <string name="hotspot_name">Nome dell’hotspot</string>
@@ -603,7 +607,7 @@
     <string name="widget_hours_minutes">%1$d h %2$02d min</string>
     <string name="center_map_card">Mappa del cruscotto sullo schermo centrale</string>
     <string name="shows_the_iphone_s_cluster_map_virtual_stream_description">Richiede lo stream mappa secondario di CarPlay (Stream 111) per la scheda mobile sullo schermo centrale e per l’incorporamento nel widget del launcher su head unit senza schermo del quadro strumenti digitale.</string>
-    <string name="center_map_card_virtual_description">Mostra una scheda mappa mobile 16:9 sullo schermo centrale, con proporzioni naturali e supporto allo zoom con pizzico.</string>
+    <string name="center_map_card_virtual_description">Mostra una scheda mappa 16:9 sullo schermo centrale. Funziona anche con la mappa del cruscotto disattivata; in quel caso la mappa non viene disegnata sul quadro. Richiede il permesso di visualizzare sopra altre app.</string>
     <string name="center_map_auto_hide">Nascondi la scheda mobile sopra le app non Home</string>
     <string name="center_map_auto_hide_description">Nasconde automaticamente la scheda mobile in lettori musicali, telecamera di retromarcia e impostazioni, e la ripristina sul launcher</string>
     <string name="center_map_auto_hide_active">Nascondi automaticamente quando esci dalla schermata Home: attivo</string>
@@ -615,7 +619,7 @@
     <string name="center_map_usage_missing">Accesso ai dati di utilizzo: non consentito, quindi la scheda compare sopra ogni app. Tramite ADB: adb shell appops set %1$s GET_USAGE_STATS allow</string>
     <string name="center_map_no_permission_screen">Questa head unit non ha una schermata di impostazioni per questo permesso. Consentilo tramite ADB.</string>
     <string name="launcher_map_sharing">Condividi la mappa in tempo reale con altri launcher</string>
-    <string name="launcher_map_sharing_description">I launcher che supportano DiPlay possono mostrare la mappa del cruscotto in tempo reale nella propria schermata Home. Disattivato per impostazione predefinita, perché altrimenti qualsiasi app sulla head unit potrebbe richiedere la mappa. Vedi docs/LAUNCHER_INTEGRATION.md.</string>
+    <string name="launcher_map_sharing_description">Chiede all’iPhone la mappa in tempo reale e consente a un launcher che supporta DiPlay di mostrarla nella propria schermata Home, anche se la mappa del cruscotto è disattivata. Sul quadro non viene disegnato nulla. Disattivato per impostazione predefinita, perché altrimenti qualsiasi app sulla head unit potrebbe richiedere la mappa. Vedi docs/LAUNCHER_INTEGRATION.md.</string>
     <string name="usb_auto_confirm_status_on">Conferma automatica della finestra USB: attiva</string>
     <string name="usb_auto_confirm_dialog_msg">La conferma automatica richiede il Servizio di accessibilità. Molte head unit non mostrano le impostazioni di accessibilità del sistema.\n\nQuesta configurazione richiede anche l’accesso ai dati di utilizzo e il permesso di visualizzare sopra altre app per la mappa nella schermata Home. I servizi di accessibilità esistenti vengono mantenuti.\n\nApplicare questi tre permessi tramite ADB locale?</string>
     <string name="usb_auto_confirm_active_hint">✓ Il Servizio di accessibilità è attivo (la richiesta USB verrà confermata automaticamente)</string>

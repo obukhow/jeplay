@@ -234,6 +234,10 @@
     <string name="hide_keyboard">Скрыть клавиатуру</string>
     <string name="hide_the_car_s_system_bars_while_carplay_is_open">Скрывать выбранную системную панель в DiPlay и CarPlay.</string>
     <string name="hide_the_navigation_bar">Скрыть панель навигации</string>
+    <string name="settings_j8_dock_overlap">Выводить на 20 пикселей выше</string>
+    <string name="settings_j8_dock_overlap_description">Рисует CarPlay на 20 пикселей ниже, в прозрачную верхнюю часть панели климата J8. Переподключает CarPlay.</string>
+    <string name="settings_j8_dock_fullscreen_safe_area">Полный экран с безопасной зоной дока</string>
+    <string name="settings_j8_dock_fullscreen_safe_area_description">Отдаёт iPhone всё разрешение экрана и оставляет высоту дока безопасной зоной: карта может заходить под бар, кнопки и другие элементы CarPlay остаются выше. Переподключает CarPlay.</string>
     <string name="hide_the_status_bar">Скрыть панель состояния</string>
     <string name="hide_top_bar">Скрыть верхнюю панель</string>
     <string name="hotspot_name">Имя точки доступа</string>
@@ -558,6 +562,7 @@
     <string name="widget_hours_minutes">%1$d ч %2$02d мин</string>
     <string name="center_map_card">Карта приборной панели на центральном экране</string>
     <string name="center_map_card_description">Пока DiPlay в фоне, карта приборной панели также показывается карточкой на главном экране: главном экране BYD, в режиме карты или в вашем лаунчере по умолчанию. Нажмите на карточку, чтобы открыть CarPlay, перетащите её, чтобы переместить, и измените размер двумя пальцами. Приборная панель сохраняет свою карту. Нужно разрешение показывать поверх других приложений.</string>
+    <string name="center_map_card_virtual_description">Показывает на центральном экране плавающую карту 16:9. Работает и при выключенной карте на приборной панели; на панель карта не выводится. Нужно разрешение показывать поверх других приложений.</string>
     <string name="center_map_follows_dashboard">Синхронизировать карту домашнего экрана с приборной панелью</string>
     <string name="center_map_follows_dashboard_description">Вкл.: карточка на домашнем экране повторяет карту панели. Выкл.: карточка скрыта, карта только на приборной панели.</string>
     <string name="center_map_overlay_allowed">Поверх других приложений: разрешено</string>
@@ -566,7 +571,7 @@
     <string name="center_map_usage_missing">Доступ к истории использования: не разрешён, поэтому карточка показывается поверх всех приложений. Через ADB: adb shell appops set %1$s GET_USAGE_STATS allow</string>
     <string name="center_map_no_permission_screen">На этом головном устройстве нет экрана настроек для этого разрешения. Разрешите его через ADB.</string>
     <string name="launcher_map_sharing">Делиться живой картой с другими лаунчерами</string>
-    <string name="launcher_map_sharing_description">Лаунчеры с поддержкой DiPlay смогут показывать живую карту приборной панели на своём главном экране. Выключено по умолчанию, потому что тогда карту сможет запросить любое приложение на головном устройстве. Подробнее: docs/LAUNCHER_INTEGRATION.md.</string>
+    <string name="launcher_map_sharing_description">Запрашивает у iPhone живую карту и разрешает лаунчеру с поддержкой DiPlay показать её на своём главном экране, даже если карта на приборной панели выключена. На панель карта при этом не выводится. Выключено по умолчанию, потому что тогда карту сможет запросить любое приложение на головном устройстве. Подробнее: docs/LAUNCHER_INTEGRATION.md.</string>
     <string name="turn_card_overlay_size">Размер собственной карточки</string>
     <string name="turn_card_overlay_opacity">Прозрачность собственной карточки</string>
     <string name="turn_card_overlay_opacity_option">%1$d %%</string>

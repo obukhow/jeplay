@@ -228,6 +228,10 @@
     <string name="hide_keyboard">Приховати клавіатуру</string>
     <string name="hide_the_car_s_system_bars_while_carplay_is_open">Приховувати вибрану системну панель у DiPlay та CarPlay.</string>
     <string name="hide_the_navigation_bar">Приховати панель навігації</string>
+    <string name="settings_j8_dock_overlap">Виводити на 20 пікселів вище</string>
+    <string name="settings_j8_dock_overlap_description">Малює CarPlay на 20 пікселів нижче, у прозору верхню частину панелі клімату J8. Перепідключає CarPlay.</string>
+    <string name="settings_j8_dock_fullscreen_safe_area">Повний екран із безпечною зоною дока</string>
+    <string name="settings_j8_dock_fullscreen_safe_area_description">Віддає iPhone всю роздільність екрана й лишає висоту дока безпечною зоною: карта може заходити під панель, кнопки та інші елементи CarPlay лишаються вище. Перепідключає CarPlay.</string>
     <string name="hide_the_status_bar">Приховати рядок стану</string>
     <string name="hide_top_bar">Приховати верхню панель</string>
     <string name="hotspot_name">Назва точки доступу</string>
@@ -543,6 +547,7 @@
     <string name="video_cannot_play">Це відео не можна відтворити на екрані автомобіля. Для захищеного відео, зокрема Apple TV+, потрібен ліцензований приймач.</string>
     <string name="center_map_card">Карта панелі приладів на центральному екрані</string>
     <string name="center_map_card_description">Поки DiPlay працює у фоні, карта панелі приладів також показується карткою на головному екрані: BYD, домашній екран із картою або ваш типовий лаунчер. Торкніться картки, щоб відкрити CarPlay, перетягніть її, щоб перемістити, і розведіть двома пальцями, щоб змінити розмір. Карта на панелі приладів залишається. Потрібен дозвіл на показ поверх інших застосунків.</string>
+    <string name="center_map_card_virtual_description">Показує на центральному екрані плаваючу карту 16:9. Працює й коли карту на панелі приладів вимкнено; на панель карта не виводиться. Потрібен дозвіл на показ поверх інших застосунків.</string>
     <string name="center_map_follows_dashboard">Синхронізувати карту головного екрана з панеллю приладів</string>
     <string name="center_map_follows_dashboard_description">Увімкнено: картка головного екрана дублює карту панелі приладів, тому обидві показують однакове зображення. Вимкнено: картка головного екрана прихована, а карта відображається лише на панелі приладів.</string>
     <string name="center_map_no_permission_screen">На цьому головному пристрої немає екрана налаштувань для цього дозволу. Надайте його через ADB.</string>
@@ -553,7 +558,7 @@
     <string name="cluster_song">Пісня на панелі приладів</string>
     <string name="cluster_song_description">Назва й виконавець пісні з CarPlay показуються в музичній картці на панелі приладів, разом із відтворенням і паузою. Картка показується як джерело BYD «Інше», бо панель приладів не малює власне джерело CarPlay. Застосовується одразу. Потрібен ADB через мережу на головному пристрої.</string>
     <string name="launcher_map_sharing">Ділитися живою картою з іншими лаунчерами</string>
-    <string name="launcher_map_sharing_description">Лаунчери з підтримкою DiPlay можуть показувати живу карту панелі приладів на своєму головному екрані. Типово вимкнено, бо тоді карту зможе запитати будь-який застосунок на головному пристрої. Див. docs/LAUNCHER_INTEGRATION.md.</string>
+    <string name="launcher_map_sharing_description">Запитує в iPhone живу карту й дозволяє лаунчеру з підтримкою DiPlay показати її на своєму головному екрані, навіть якщо карту на панелі приладів вимкнено. На панель карта при цьому не виводиться. Типово вимкнено, бо тоді карту зможе запитати будь-який застосунок на головному пристрої. Див. docs/LAUNCHER_INTEGRATION.md.</string>
     <string name="location_reporting_reconnects">Зміна цього налаштування перепідключає активний сеанс CarPlay.</string>
     <string name="navigation_widget_description">Наступний поворот, відстань, прибуття й пісня з CarPlay</string>
     <string name="navigation_widget_label">Навігація CarPlay</string>

@@ -227,6 +227,10 @@
     <string name="hide_keyboard">キーボードを閉じる</string>
     <string name="hide_the_car_s_system_bars_while_carplay_is_open">DiPlayとCarPlayで選択したシステムバーを非表示にします。</string>
     <string name="hide_the_navigation_bar">ナビゲーションバーを非表示</string>
+    <string name="settings_j8_dock_overlap">ドック上の追加20ピクセルを使う</string>
+    <string name="settings_j8_dock_overlap_description">J8のエアコンバー上部の透明部分までCarPlayを20ピクセル高く描画します。CarPlayを再接続します。</string>
+    <string name="settings_j8_dock_fullscreen_safe_area">ドックのセーフエリア付き全画面</string>
+    <string name="settings_j8_dock_fullscreen_safe_area_description">iPhoneに画面全体の解像度を渡し、ドックの高さをセーフエリアにします。地図はバーの下まで描けますが、CarPlayのボタンなど操作要素はその上に留まります。CarPlayを再接続します。</string>
     <string name="hide_the_status_bar">ステータスバーを非表示</string>
     <string name="hide_top_bar">上部バーを非表示</string>
     <string name="hotspot_name">ホットスポット名</string>
@@ -608,7 +612,7 @@
     <string name="widget_hours_minutes">%1$d時間%2$02d分</string>
     <string name="center_map_card">センター画面にメーター地図を表示</string>
     <string name="shows_the_iphone_s_cluster_map_virtual_stream_description">メーター画面を持たない車載端末で、CarPlayの補助地図映像（Stream 111）を取得し、センター画面のフローティングカードやランチャー内で表示します。</string>
-    <string name="center_map_card_virtual_description">センター画面に16:9のフローティング地図を自然な比率で表示します。ピンチ操作で拡大・縮小できます。</string>
+    <string name="center_map_card_virtual_description">センター画面に16:9のフローティング地図を表示します。メーター地図がオフでも使え、その場合メーターには地図を描きません。他のアプリの上に表示する権限が必要です。</string>
     <string name="center_map_auto_hide">ホーム以外のアプリではフローティングカードを隠す</string>
     <string name="center_map_auto_hide_description">音楽アプリ、バックカメラ、設定画面ではカードを自動で隠し、ホーム画面に戻ると再表示します。</string>
     <string name="center_map_auto_hide_active">ホーム画面を離れたときの自動非表示：有効</string>
@@ -620,7 +624,7 @@
     <string name="center_map_usage_missing">使用状況へのアクセス：未許可。カードがすべてのアプリの上に表示されます。ADBで実行：adb shell appops set %1$s GET_USAGE_STATS allow</string>
     <string name="center_map_no_permission_screen">この車載端末には該当する権限設定画面がありません。ADBで許可してください。</string>
     <string name="launcher_map_sharing">他のランチャーと地図を共有</string>
-    <string name="launcher_map_sharing_description">DiPlayに対応するランチャーは、メーター地図を自身のホーム画面内にリアルタイム表示できます。車載端末上のほかのアプリも地図へのアクセスを要求できるようになるため、初期状態ではオフです。詳細はdocs/LAUNCHER_INTEGRATION.mdを参照してください。</string>
+    <string name="launcher_map_sharing_description">iPhoneにライブ地図を要求し、DiPlay対応ランチャーが自身のホーム画面内に表示できるようにします。メーター地図がオフでも使え、その場合メーターには地図を描きません。車載端末上のほかのアプリも地図を要求できるようになるため、初期状態ではオフです。詳細はdocs/LAUNCHER_INTEGRATION.mdを参照してください。</string>
     <string name="usb_auto_confirm_status_on">USBダイアログの自動承認：有効</string>
     <string name="usb_auto_confirm_dialog_msg">USB権限の自動承認にはユーザー補助サービスが必要です。車載端末によってはシステムのユーザー補助設定画面を開けません。\n\nこの設定では、ホーム画面への地図表示に必要な「使用状況へのアクセス」と「他のアプリの上に表示する権限」も要求します。既存のユーザー補助サービスは維持されます。\n\nこれら3つの権限をローカルADB経由で適用しますか？</string>
     <string name="usb_auto_confirm_active_hint">✓ ユーザー補助サービスが有効です（USB確認を自動承認）</string>

@@ -15,10 +15,14 @@ class JaecooClusterPlaceholderTest {
     fun `shouldShow follows cluster map preference`() {
         val app = RuntimeEnvironment.getApplication()
         AirPlayPersistence.saveClusterMapEnabled(app, false)
+        AirPlayPersistence.saveLauncherMapSharing(app, true)
+        AirPlayPersistence.saveCenterMapOverlay(app, true)
         assertFalse(JaecooClusterPlaceholder.shouldShow(app))
         AirPlayPersistence.saveClusterMapEnabled(app, true)
         // DiLink 5.1 / ADB cluster paths are off under plain Robolectric — expect eligible.
         assertTrue(JaecooClusterPlaceholder.shouldShow(app))
+        AirPlayPersistence.saveLauncherMapSharing(app, false)
+        AirPlayPersistence.saveCenterMapOverlay(app, false)
     }
 
     @Test

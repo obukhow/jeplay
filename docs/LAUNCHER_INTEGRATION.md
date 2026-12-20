@@ -9,7 +9,7 @@ DiPlay can put CarPlay information on a launcher's home screen in four ways:
 | [Embedded map](#3-embedded-live-map-for-launcher-developers) | The live CarPlay map inside the launcher's own layout | Launchers that add support for it | Launcher code, Android 11+ |
 | [Home-screen bubble](#4-home-screen-bubble) | The DiPlay icon as a shortcut back to CarPlay | Any launcher, including ones that list only their own cards | Display over other apps |
 
-The live map is CarPlay's instrument-cluster map: the map the iPhone draws for the dashboard. The map card and the embedded map need **CarPlay map on instrument cluster** turned on in DiPlay. Without it, the iPhone does not send that map.
+The live map is CarPlay's instrument-cluster map: the map the iPhone draws for the dashboard. **CarPlay map on instrument cluster** only decides whether that map is drawn on the cluster. The centre-screen card asks for the same stream when **Dashboard map on the centre screen** is on, and a launcher can receive it when **Share the live map with other launchers** is on. Either of those can request the stream while the cluster map stays off. With the cluster map off, DiPlay asks for a 16:9 stream and draws nothing on the cluster.
 
 Why the live map is not a widget: Android widgets are drawn by the launcher from a fixed set of views (text, images, buttons, lists). An app cannot run a video decoder inside another app's widget. So the widget shows text and arrows, and the live map needs the card or the embedding protocol.
 
@@ -41,7 +41,7 @@ Use the card:
 
 Size and place are remembered. The card goes when you open another app and comes back on the home screen. It also goes when CarPlay disconnects.
 
-In DiPlay settings, under the dashboard map, turn on **Dashboard map on the centre screen** (off by default) and give two permissions:
+In DiPlay settings, turn on **Dashboard map on the centre screen** (off by default). This does not require **CarPlay map on instrument cluster**. Give two permissions:
 
 - **Draw over other apps**: the settings screen offers it, or over ADB:
 
@@ -57,7 +57,7 @@ In DiPlay settings, under the dashboard map, turn on **Dashboard map on the cent
 
 (Test builds use the package `com.shihab.diplay.hudtest`.)
 
-The card is a separate decoder for the same stream, so the dashboard keeps its map. While the card shows the map, "Dashboard map only in Small and Full navi" does not pause the stream. If a launcher embeds the map (section 3), the card stays hidden.
+The card is a separate decoder for the same stream. When the cluster map is on, the dashboard keeps its map. While the card shows the map, "Dashboard map only in Small and Full navi" does not pause the stream. If a launcher embeds the map (section 3), the card stays hidden.
 
 ## 3. Embedded live map (for launcher developers)
 
@@ -67,7 +67,7 @@ Requirements:
 
 - Android 11 (API 30) or newer on the head unit;
 - the driver turns on **Share the live map with other launchers** in DiPlay (off by default);
-- CarPlay connected with **CarPlay map on instrument cluster** on, for the map itself.
+- CarPlay connected. **CarPlay map on instrument cluster** is not required: sharing asks the iPhone for the map itself.
 
 A complete working example is the sample app in [`samples/maphost`](../samples/maphost/src/main/java/com/diplay/maphost/MainActivity.kt).
 
@@ -88,7 +88,7 @@ Service action: `com.shihab.diplay.action.EMBED_MAP`. The package differs betwee
 
 Turning sharing off releases every attached map and sends `ERROR` with `disabled` to its launcher. Treat this as a detach. Enabling sharing again requires a fresh `ATTACH`; old views do not reconnect automatically.
 
-The map is 8:3. If your view has another shape, DiPlay fills it and crops the edges, keeping the car position near the centre. While there is no map, the view shows a "waiting" text. A tap on the map opens CarPlay.
+The map keeps the shape of the stream DiPlay negotiated. With the cluster map on, that is usually the cluster panel, often 8:3. With the cluster map off, the stream is 16:9. If your view has another shape, DiPlay fills it and crops the edges, keeping the car position near the centre. While there is no map, the view shows a "waiting" text. A tap on the map opens CarPlay.
 
 ### Steps
 
@@ -209,10 +209,10 @@ It runs without system privileges. BYD's home stays installed, and the **BYD hom
 
 | Problem | Check |
 |---|---|
-| No card | Card switch on; "Draw over other apps" allowed; CarPlay connected; dashboard map on; you are on a home screen. |
+| No card | Card switch on; "Draw over other apps" allowed; CarPlay connected; you are on a home screen. The cluster map does not have to be on. |
 | Card shows over every app | Usage Access is not allowed for DiPlay. |
 | Card on BYD home but not on another launcher | Make that launcher the default home; DiPlay reads the default home when the card starts. |
 | Embedded map says `disabled` | Turn on "Share the live map with other launchers" in DiPlay. |
-| Embedded map stays on "waiting" | CarPlay is not connected, or "CarPlay map on instrument cluster" is off. |
+| Embedded map stays on "waiting" | CarPlay is not connected, or sharing was turned on during a session and CarPlay has not reconnected yet. |
 | Widget says "CarPlay is not connected" while CarPlay works | Open DiPlay once after installing it; the widget follows the running session. |
 | Bubble is missing | "Home-screen bubble" is on, "Draw over other apps" is allowed, and no DiPlay screen is in front. |

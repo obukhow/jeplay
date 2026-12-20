@@ -1960,6 +1960,16 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             ) { label, checked, onChanged ->
                 toggle(card, getString(label), getString(R.string.hide_the_car_s_system_bars_while_carplay_is_open), checked, save = onChanged)
             }
+            // JAECOO: full panel; CarPlay controls stay above the climate dock.
+            toggle(
+                card,
+                getString(R.string.settings_j8_dock_fullscreen_safe_area),
+                getString(R.string.settings_j8_dock_fullscreen_safe_area_description),
+                com.shilapi.xcertplay.hud.JaecooSettings.dockFullscreenSafeArea(this),
+            ) {
+                com.shilapi.xcertplay.hud.JaecooSettings.setDockFullscreenSafeArea(this, it)
+                reconnectIfRunning()
+            }
             toggle(card, getString(R.string.adapt_pip_resolution), getString(R.string.adapt_pip_resolution_description), AirPlayPersistence.loadAdaptPipResolution(this)) {
                 AirPlayPersistence.saveAdaptPipResolution(this, it)
             }
@@ -2265,39 +2275,6 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
             if (clusterMapEnabled) {
                 clusterSpeedometerControls(card)
                 clusterMusicControls(card)
-                toggle(card, getString(R.string.center_map_card),
-                    if (clusterDisplay != null || adbCluster) getString(R.string.center_map_card_description)
-                    else getString(R.string.center_map_card_virtual_description),
-                    AirPlayPersistence.loadCenterMapOverlay(this)) {
-                    AirPlayPersistence.saveCenterMapOverlay(this, it)
-                    if (it && !CenterMapOverlay.permitted(this)) openOverlayPermission()
-                    render()
-                }
-                if (AirPlayPersistence.loadCenterMapOverlay(this)) {
-                    toggle(card, getString(R.string.center_map_follows_dashboard), getString(R.string.center_map_follows_dashboard_description),
-                        AirPlayPersistence.loadCenterMapFollowsDashboard(this)) {
-                        AirPlayPersistence.saveCenterMapFollowsDashboard(this, it)
-                    }
-                    toggle(card, getString(R.string.center_map_auto_hide), getString(R.string.center_map_auto_hide_description),
-                        AirPlayPersistence.loadCenterMapAutoHide(this)) {
-                        AirPlayPersistence.saveCenterMapAutoHide(this, it)
-                    }
-                }
-                toggle(card, getString(R.string.launcher_map_sharing), getString(R.string.launcher_map_sharing_description),
-                    AirPlayPersistence.loadLauncherMapSharing(this)) {
-                    AirPlayPersistence.saveLauncherMapSharing(this, it)
-                }
-                if (AirPlayPersistence.loadCenterMapOverlay(this)) {
-                    val overlay = CenterMapOverlay.permitted(this)
-                    card.addView(label(if (overlay) getString(R.string.center_map_overlay_allowed)
-                        else getString(R.string.center_map_overlay_missing, packageName), 14, if (overlay) MUTED else WARNING))
-                    val usage = HomeScreenMonitor.hasAccess(this)
-                    card.addView(label(if (usage) getString(R.string.center_map_auto_hide_active)
-                        else getString(R.string.center_map_auto_hide_needed), 14, if (usage) MUTED else WARNING))
-                    if (!usage) {
-                        card.addView(button(getString(R.string.btn_auto_apply_permissions), false) { autoApplyPermissions() }, matchButton(8, 54))
-                    }
-                }
                 if (clusterDisplay != null || adbCluster) {
                     if (DiLink51ClusterLayout.supported() && !adbCluster) {
                         val automatic = DiLink51ClusterLayout.automatic(this)
@@ -2564,6 +2541,46 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                             }
                         }
                     }
+                }
+            }
+            val physicalDashboardMap = clusterMapEnabled && (clusterDisplay != null || adbCluster)
+            streamConsumerToggle(card, getString(R.string.center_map_card),
+                if (physicalDashboardMap) getString(R.string.center_map_card_description)
+                else getString(R.string.center_map_card_virtual_description),
+                AirPlayPersistence.loadCenterMapOverlay(this),
+                streamNeededAfter = { selected ->
+                    clusterMapEnabled || AirPlayPersistence.loadLauncherMapSharing(this) || selected
+                }) {
+                AirPlayPersistence.saveCenterMapOverlay(this, it)
+                if (it && !CenterMapOverlay.permitted(this)) openOverlayPermission()
+                render()
+            }
+            if (AirPlayPersistence.loadCenterMapOverlay(this)) {
+                toggle(card, getString(R.string.center_map_follows_dashboard), getString(R.string.center_map_follows_dashboard_description),
+                    AirPlayPersistence.loadCenterMapFollowsDashboard(this)) {
+                    AirPlayPersistence.saveCenterMapFollowsDashboard(this, it)
+                }
+                toggle(card, getString(R.string.center_map_auto_hide), getString(R.string.center_map_auto_hide_description),
+                    AirPlayPersistence.loadCenterMapAutoHide(this)) {
+                    AirPlayPersistence.saveCenterMapAutoHide(this, it)
+                }
+            }
+            streamConsumerToggle(card, getString(R.string.launcher_map_sharing), getString(R.string.launcher_map_sharing_description),
+                AirPlayPersistence.loadLauncherMapSharing(this),
+                streamNeededAfter = { selected ->
+                    clusterMapEnabled || selected || AirPlayPersistence.loadCenterMapOverlay(this)
+                }) {
+                AirPlayPersistence.saveLauncherMapSharing(this, it)
+            }
+            if (AirPlayPersistence.loadCenterMapOverlay(this)) {
+                val overlay = CenterMapOverlay.permitted(this)
+                card.addView(label(if (overlay) getString(R.string.center_map_overlay_allowed)
+                    else getString(R.string.center_map_overlay_missing, packageName), 14, if (overlay) MUTED else WARNING))
+                val usage = HomeScreenMonitor.hasAccess(this)
+                card.addView(label(if (usage) getString(R.string.center_map_auto_hide_active)
+                    else getString(R.string.center_map_auto_hide_needed), 14, if (usage) MUTED else WARNING))
+                if (!usage) {
+                    card.addView(button(getString(R.string.btn_auto_apply_permissions), false) { autoApplyPermissions() }, matchButton(8, 54))
                 }
             }
         }
@@ -6720,6 +6737,28 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
         value: Boolean, save: (Boolean) -> Unit) {
         toggle(parent, title, description, value) { selected ->
             if (!CarPlayBackgroundSession.hasSession()) {
+                save(selected)
+            } else {
+                appDialogBuilder().setTitle(title).setMessage(description)
+                    .setPositiveButton(R.string.apply_and_reconnect) { _, _ ->
+                        save(selected)
+                        reconnectIfRunning()
+                    }
+                    .setNegativeButton(R.string.cancel) { _, _ -> render() }
+                    .setOnCancelListener { render() }
+                    .show()
+            }
+        }
+    }
+
+    // The centre card and launcher sharing can start or stop the dashboard map stream.
+    // Reconnect only when that request actually changes; the cluster map already owns the stream.
+    private fun streamConsumerToggle(parent: LinearLayout, title: String, description: String,
+        value: Boolean, streamNeededAfter: (Boolean) -> Boolean, save: (Boolean) -> Unit) {
+        toggle(parent, title, description, value) { selected ->
+            val reconnect = CarPlayBackgroundSession.hasSession() &&
+                streamNeededAfter(selected) != AirPlayPersistence.needsClusterStream(this)
+            if (!reconnect) {
                 save(selected)
             } else {
                 appDialogBuilder().setTitle(title).setMessage(description)

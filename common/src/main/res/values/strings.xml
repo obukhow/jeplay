@@ -241,6 +241,10 @@
     <string name="hide_keyboard">Hide keyboard</string>
     <string name="hide_the_car_s_system_bars_while_carplay_is_open">Hide the selected system bar in DiPlay and CarPlay.</string>
     <string name="hide_the_navigation_bar">Hide the navigation bar</string>
+    <string name="settings_j8_dock_overlap">Use 20 extra pixels above the dock</string>
+    <string name="settings_j8_dock_overlap_description">Draws CarPlay 20 pixels taller, into the transparent top of the J8 climate bar. Reconnects CarPlay.</string>
+    <string name="settings_j8_dock_fullscreen_safe_area">Full screen with a dock safe area</string>
+    <string name="settings_j8_dock_fullscreen_safe_area_description">Gives the iPhone the full screen resolution and keeps the dock height as a safe area: the map may extend under the bar, while CarPlay buttons and other controls stay above it. Reconnects CarPlay.</string>
     <string name="hide_the_status_bar">Hide the status bar</string>
     <string name="hide_top_bar">Hide top bar</string>
     <string name="hotspot_name">Hotspot name</string>
@@ -632,7 +636,7 @@
     <string name="widget_hours_minutes">%1$d h %2$02d min</string>
     <string name="center_map_card">Dashboard map on the centre screen</string>
     <string name="shows_the_iphone_s_cluster_map_virtual_stream_description">Requests CarPlay secondary map stream (Stream 111) for center screen floating card and launcher widget embedding on head units without a digital instrument cluster screen.</string>
-    <string name="center_map_card_virtual_description">Shows a 16:9 floating map card on the center screen with natural proportions and pinch-to-zoom support.</string>
+    <string name="center_map_card_virtual_description">Shows a 16:9 floating map card on the centre screen. This works with the instrument-cluster map off; the map is not drawn on the cluster. Needs permission to draw over other apps.</string>
     <string name="center_map_auto_hide">Hide floating card over non-home apps</string>
     <string name="center_map_auto_hide_description">Automatically hides the floating card in music players, reverse camera and settings, restoring it on the launcher</string>
     <string name="center_map_auto_hide_active">Auto-hide when leaving home screen: Active</string>
@@ -644,7 +648,7 @@
     <string name="center_map_usage_missing">Usage Access: not allowed, so the card shows over every app. Over ADB: adb shell appops set %1$s GET_USAGE_STATS allow</string>
     <string name="center_map_no_permission_screen">This head unit has no settings screen for this permission. Allow it over ADB.</string>
     <string name="launcher_map_sharing">Share the live map with other launchers</string>
-    <string name="launcher_map_sharing_description">Launchers that support DiPlay can show the live dashboard map inside their own home screen. Off by default, because any app on the head unit could then ask for the map. See docs/LAUNCHER_INTEGRATION.md.</string>
+    <string name="launcher_map_sharing_description">Asks the iPhone for the live map and lets a launcher that supports DiPlay show it inside its own home screen, even when the instrument-cluster map is off. Nothing is drawn on the cluster. Off by default, because any app on the head unit could then ask for the map. See docs/LAUNCHER_INTEGRATION.md.</string>
     <string name="usb_auto_confirm_status_on">USB Dialog Auto-Confirm: Enabled</string>
     <string name="usb_auto_confirm_dialog_msg">Auto-confirm requires the Accessibility Service. Many car head units do not expose the system accessibility settings.\n\nThis setup also requests Usage Access and permission to draw over other apps for the home-screen map. Existing accessibility services are preserved.\n\nApply these three permissions via local ADB?</string>
     <string name="usb_auto_confirm_active_hint">✓ Accessibility Service is active (USB prompt will be auto-confirmed)</string>

@@ -19,6 +19,79 @@ UI in `DiPlayActivity`.
 
 Source: [Video decode comparison](90b2d721-aaa2-4aef-9301-c17e5e37565d).
 
+## Main-screen height and the J8 climate dock
+
+Status: **hidden**. Display no longer offers Use 20 extra pixels above the dock.
+The mode never drew under the climate bar on this firmware, so a saved on value
+is ignored and CarPlay stays at the ordinary dock inset unless full screen with
+a dock safe area is on.
+
+Physical panel is 1920×720. Status bar is 70 px (JePlay already hides it). Navigation /
+climate dock window is 110 px at `[0,610][1920,720]`, so WindowManager gives third-party
+apps 1920×610. OEM apps ignore that inset and draw under the dock; their content ends
+near y=639.
+
+The dock background (`img_dock_bg.png`, 1920×110) is nearly transparent for the top
+~29 rows. Visible dock starts around screen y=639. The unused band y=610–634 is the
+uniform dark gap under CarPlay.
+
+The hidden 20 px setting tried to draw with `decorFitsSystemWindows=false` and
+keep `navInset − 20` px at the bottom, aiming for a 1920×630 canvas. That layout
+never left the 610 px window on this firmware, so the control is gone and the
+saved value is ignored.
+
+A second opt-in, Display → Full screen with a dock safe area, gives the iPhone the
+full 1920×720 panel. The dock height (the live navigation inset, 110 px on this HU)
+is advertised as the CarPlay safe area. `drawUIOutsideSafeArea` stays on so the map
+and app backgrounds can paint under the dock; buttons and other controls stay inside
+the safe area. If both settings are on, full screen wins. Square-corners /
+disable-safe-area does not drop this dock safe area, and the iPhone corner mask still
+forces draw-outside off.
+
+On-car check, 2026-12-19: with the setting on, `/info` advertised 1920×720 and a
+1920×610 safe area. The view hierarchy and SurfaceView buffer were also 1920×720,
+but the window visible frame stayed `[0,0][1920,610]`. Screenshot rows y=610–639
+were the same head-unit gap under a 610 px window. `decorFitsSystemWindows=false`
+is not enough on this firmware.
+
+On-car check, 2026-12-20, build 0.2.21.100: CarPlayHost set
+`LAYOUT_STABLE | LAYOUT_HIDE_NAVIGATION | LAYOUT_FULLSCREEN` (`systemUiVisibility`
+`0x1700`) and stopped fitting system-bar insets, without hiding the dock. The
+content and visible frames stayed `[0,0][1920,610]`, and Apple Maps still ended
+at y=609. OEM Settings (`uid 1000`) still painted through y=610–638. A third-party
+activity was clipped at y=610 the same way. Hiding the navigation bar let the
+same CarPlay window use `[0,0][1920,720]`, and map pixels continued through
+y=719. The clip exists only while the dock is visible. Layout flags do not
+remove it.
+
+A `TYPE_APPLICATION_OVERLAY` from a non-system package can be 1920×720 and paint
+under the dock; the navigation bar stays above it. That overlay also covers an
+activity dialog, so it is the wrong host for CarPlay. A
+`TYPE_APPLICATION_PANEL` attached to the activity token can also be 1920×720,
+paints under the dock, and leaves the activity dialog visible and above the
+panel. When the full-screen dock safe area is on, CarPlayHost moves its
+content into that panel and returns the content to the activity on pause.
+`drawUIOutsideSafeArea` stays on so the map and app backgrounds can use the
+extra height; controls stay in the safe area. Layout flags are still applied
+while the dock layout is on.
+
+On-car check of the panel build, 2026-12-20: the panel frame was
+`[0,0][1920,720]`. `/info` advertised 1920×720 with
+`safeArea` 1920×610 and `drawUIOutsideSafeArea=true`. Apple Maps pixels at
+x=400 continued from y=609 `(204,188,171)` through y=638 `(189,179,165)`;
+y=639 was the dock. The CarPlay home cards ended around y=598. A tap on the
+panel opened the CarPlay app grid. The first panel build still let the
+CarPlay settings sheet run under the dock: opening the sheet rebuilds it
+with a fresh full-height layout, which drops the bottom inset. The sheet
+and the safe-area editor keep a bottom inset equal to the dock height,
+including after that rebuild. On the car the sheet’s save button ended at
+y=574, above the dock at y=610, while the map behind the sheet still
+painted through y=638.
+
+Code: `JaecooSettings.dockOverlap20`, `JaecooSettings.dockFullscreenSafeArea`,
+`JaecooDockOverlap`, `JaecooDockPanel`, thin `// JAECOO:` hooks in
+`CarPlayHostActivity`.
+
 ## Android Auto
 
 Status: **not implemented**. JePlay has no AA host (`MyCarAppService` is a Car

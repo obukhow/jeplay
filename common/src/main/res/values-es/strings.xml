@@ -223,6 +223,10 @@
     <string name="hide_keyboard">Ocultar teclado</string>
     <string name="hide_the_car_s_system_bars_while_carplay_is_open">Oculta la barra del sistema correspondiente en DiPlay y CarPlay.</string>
     <string name="hide_the_navigation_bar">Ocultar barra de navegación</string>
+    <string name="settings_j8_dock_overlap">Usar 20 píxeles extra encima del dock</string>
+    <string name="settings_j8_dock_overlap_description">Dibuja CarPlay 20 píxeles más alto, dentro de la parte transparente superior de la barra de climatización del J8. Reconecta CarPlay.</string>
+    <string name="settings_j8_dock_fullscreen_safe_area">Pantalla completa con zona segura del dock</string>
+    <string name="settings_j8_dock_fullscreen_safe_area_description">Da al iPhone toda la resolución de la pantalla y reserva la altura del dock como zona segura: el mapa puede entrar bajo la barra, mientras los botones y demás controles de CarPlay se quedan encima. Reconecta CarPlay.</string>
     <string name="hide_the_status_bar">Ocultar barra de estado</string>
     <string name="hide_top_bar">Ocultar barra superior</string>
     <string name="hotspot_name">Nombre del punto de acceso</string>
@@ -543,6 +547,7 @@
     <string name="widget_hours_minutes">%1$d h %2$02d min</string>
     <string name="center_map_card">Mapa del panel de instrumentos en la pantalla central</string>
     <string name="center_map_card_description">Mientras DiPlay está en segundo plano, el mapa del panel de instrumentos también aparece como una tarjeta en la pantalla de inicio: el inicio de BYD, el inicio con mapa o tu launcher predeterminado. Toca la tarjeta para abrir CarPlay, arrástrala para moverla y pellízcala para cambiar su tamaño. El panel de instrumentos conserva su mapa. Requiere permiso para mostrarse sobre otras aplicaciones.</string>
+    <string name="center_map_card_virtual_description">Muestra una tarjeta de mapa 16:9 en la pantalla central. Funciona aunque el mapa del panel de instrumentos esté desactivado; el mapa no se dibuja en el cuadro. Requiere permiso para mostrarse sobre otras aplicaciones.</string>
     <string name="center_map_follows_dashboard">Mantener el mapa de inicio sincronizado con el cuadro</string>
     <string name="center_map_follows_dashboard_description">Activado: la tarjeta de inicio refleja el mapa del cuadro. Desactivado: la tarjeta se oculta y el mapa solo aparece en el cuadro.</string>
     <string name="center_map_overlay_allowed">Mostrar sobre otras aplicaciones: permitido</string>
@@ -551,7 +556,7 @@
     <string name="center_map_usage_missing">Acceso a datos de uso: no permitido, así que la tarjeta aparece sobre todas las aplicaciones. Por ADB: adb shell appops set %1$s GET_USAGE_STATS allow</string>
     <string name="center_map_no_permission_screen">Esta unidad principal no tiene pantalla de ajustes para este permiso. Permítelo por ADB.</string>
     <string name="launcher_map_sharing">Compartir el mapa en vivo con otros launchers</string>
-    <string name="launcher_map_sharing_description">Los launchers compatibles con DiPlay pueden mostrar el mapa en vivo del panel de instrumentos en su propia pantalla de inicio. Desactivado por defecto, porque entonces cualquier aplicación de la unidad principal podría pedir el mapa. Consulta docs/LAUNCHER_INTEGRATION.md.</string>
+    <string name="launcher_map_sharing_description">Pide al iPhone el mapa en vivo y permite que un launcher compatible con DiPlay lo muestre en su propia pantalla de inicio, aunque el mapa del panel de instrumentos esté desactivado. No se dibuja nada en el cuadro. Desactivado por defecto, porque entonces cualquier aplicación de la unidad principal podría pedir el mapa. Consulta docs/LAUNCHER_INTEGRATION.md.</string>
     <string name="turn_card_overlay_size">Tamaño de la tarjeta personalizada</string>
     <string name="turn_card_overlay_opacity">Opacidad de la tarjeta personalizada</string>
     <string name="turn_card_overlay_opacity_option">%1$d %%</string>
