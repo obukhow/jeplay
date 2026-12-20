@@ -14,7 +14,7 @@ updating when we learn more): **[docs/](docs/)**.
 |------|--------|
 | App name / APK | `JePlay` → artifact `JePlay-<versionName>.apk` |
 | `applicationId` | `ru.jeplay.app` (not upstream `com.shihab.diplay`) |
-| `versionName` | `0.2.21.101` — first three digits track DiPlay upstream; **fourth** is the JePlay-only patch |
+| `versionName` | `0.2.21.102` — first three digits track DiPlay upstream; **fourth** is the JePlay-only patch |
 | `versionCode` | `upstreamCode * 100 + jeplayPatch` (e.g. DiPlay `40` → `4013`) |
 
 When merging a new DiPlay release (e.g. `0.2.22` / code `41`), bump the first three
@@ -34,8 +34,8 @@ Full release steps (bump → assemble → FTP → git tag/push): [deploy.md](dep
 Server layout example:
 
 ```text
-jeplay.ru/version.txt          →  0.2.21.101
-jeplay.ru/download/JePlay-0.2.21.101.apk
+jeplay.ru/version.txt          →  0.2.21.102
+jeplay.ru/download/JePlay-0.2.21.102.apk
 jeplay.ru/download/SHA256SUMS.txt   (optional)
 ```
 
@@ -182,7 +182,7 @@ otherwise iOS never sends lane frames.
 13. `WirelessHotspotMode.JAECOO_BUILTIN` + `CarPlayController` SoftAP start via `JaecooSoftApStarter`
 14. Desay audio tags: nav = usage guidance + prefer `BUS02_NAV_GUIDANCE` + DSP nav/VR (do **not** inject stream 62 / `key_source_id=38` from JePlay — that sent guidance to cabin). Media = `USAGE_MEDIA` + stream **60**. Settings channel numbers are ignored. Fresh defaults: audio focus **on**, media-key focus **off**. MediaSession publishes title/artist/**artwork**. iPhone `duckAudio`/`unduckAudio` attenuates media. Details: [docs/AUDIO-MEDIA-NAV.md](docs/AUDIO-MEDIA-NAV.md). Phone/call: [docs/AUDIO-PHONE-CALLS.md](docs/AUDIO-PHONE-CALLS.md) (mic via HFP hold-off; downlink OEM `cp_phone`/BUS03, nav BUS02 fallback)
 15. Enhanced Siri (experimental): **Hey Siri listen** / «Привет, Siri» (on by default). Native `.so` packs from `jeplay.ru/download/libs/`; on-device Vosk model download; OEM Desay MVW fallback (see [docs/ENHANCED-SIRI.md](docs/ENHANCED-SIRI.md)).
-16. Cluster well («колодец»): meter broadcast → resize or **shift** fit; regular CarLan `IVDBus.subscribe` for area requests. The instrument handles long presses. [docs/CLUSTER-WELL.md](docs/CLUSTER-WELL.md)
+16. Cluster well («колодец»): meter broadcast → resize or **shift** fit; regular CarLan `IVDBus.subscribe` for area requests. The instrument handles long presses. Cluster music can draw a fixed-width backdrop behind the cover and title. [docs/CLUSTER-WELL.md](docs/CLUSTER-WELL.md)
 17. Telephony (car-confirmed ≥ 0.2.21.68): `MIC` + HFP hold-off; downlink
     `cp_phone`/`key_source_id=63` → BUS03/PhoneVolume; SMS prev/next → hang up /
     answer. [docs/AUDIO-PHONE-CALLS.md](docs/AUDIO-PHONE-CALLS.md)

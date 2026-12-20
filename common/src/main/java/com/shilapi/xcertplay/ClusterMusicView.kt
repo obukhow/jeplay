@@ -85,39 +85,17 @@ internal class ClusterMusicView(context: Context) : View(context) {
             .coerceIn(0f, width - side)
         val top = (height * ClusterMusicSettings.y(context) / 100f - side / 2).coerceIn(0f, height - side)
         val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
-        val room = if (rtl) (coverLeft - gap).coerceAtLeast(1f)
-            else (width - coverLeft - side - gap).coerceAtLeast(1f)
-        val textWidth = (side * 1.15f).coerceAtMost(room)
+        val backdrop = ClusterMusicSettings.backdrop(context)
+        val pad = if (backdrop) side * .10f else 0f
+        val room = if (rtl) (coverLeft - gap - pad).coerceAtLeast(1f)
+            else (width - coverLeft - side - gap - pad).coerceAtLeast(1f)
+        // Backdrop mode keeps a fixed, wider caption column so the plate does not
+        // change width with the track title.
+        val textWidth = (side * if (backdrop) 2.0f else 1.15f).coerceAtMost(room)
         val textLeft = if (rtl) coverLeft - gap - textWidth else coverLeft + side + gap
         val rect = RectF(coverLeft, top, coverLeft + side, top + side)
         // Match the speedometer's palette and corner radius relative to tile height.
         val radius = side * .22f
-        paint.shader = null
-        paint.style = Paint.Style.FILL
-        paint.color = Color.argb(217, 12, 14, 18)
-        canvas.drawRoundRect(rect, radius, radius, paint)
-        val inset = side * .05f
-        val artRect = RectF(coverLeft + inset, top + inset, rect.right - inset, rect.bottom - inset)
-        val clipped = canvas.save()
-        canvas.clipPath(Path().apply { addRoundRect(artRect, radius - inset, radius - inset, Path.Direction.CW) })
-        val art = snapshot.artwork?.takeUnless { it.isRecycled }
-        paint.color = Color.WHITE
-        if (art != null) canvas.drawBitmap(art, null, artRect, paint)
-        else {
-            paint.color = Color.rgb(28, 32, 40)
-            canvas.drawRect(artRect, paint)
-            textPaint.textSize = side * .40f
-            textPaint.color = Color.WHITE
-            textPaint.textAlign = Paint.Align.CENTER
-            canvas.drawText("♪", rect.centerX(), top + side * .67f, textPaint)
-        }
-        canvas.restoreToCount(clipped)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = side * .012f
-        paint.color = Color.argb(35, 255, 255, 255)
-        canvas.drawRoundRect(rect, radius, radius, paint)
-        paint.style = Paint.Style.FILL
-
         val available = textWidth.toInt().coerceAtLeast(1)
         // Flush to the cover edge: left-aligned in LTR (text to the right of the tile).
         textPaint.textAlign = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
@@ -135,11 +113,66 @@ internal class ClusterMusicView(context: Context) : View(context) {
         val detailHeight = side * .12f
         val blockHeight = layout.height + side * .045f + detailHeight
         val textTop = top + ((side - blockHeight) / 2f).coerceAtLeast(0f)
+        if (backdrop) {
+            val plate = RectF(
+                (minOf(coverLeft, textLeft) - pad).coerceAtLeast(0f),
+                (minOf(top, textTop) - pad).coerceAtLeast(0f),
+                (maxOf(rect.right, textLeft + textWidth) + pad).coerceAtMost(width.toFloat()),
+                (maxOf(rect.bottom, textTop + blockHeight) + pad).coerceAtMost(height.toFloat()),
+            )
+            // Concentric with the cover: outer radius = artwork radius + padding.
+            val plateRadius = radius + pad
+            paint.shader = null
+            paint.style = Paint.Style.FILL
+            paint.color = Color.argb(150, 8, 10, 14)
+            canvas.drawRoundRect(plate, plateRadius, plateRadius, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = side * .01f
+            paint.color = Color.argb(40, 255, 255, 255)
+            canvas.drawRoundRect(plate, plateRadius, plateRadius, paint)
+        }
+        // The plate already frames the card; the cover's own rim is only for the bare overlay.
+        val framed = !backdrop
+        paint.shader = null
+        paint.style = Paint.Style.FILL
+        if (framed) {
+            paint.color = Color.argb(217, 12, 14, 18)
+            canvas.drawRoundRect(rect, radius, radius, paint)
+        }
+        val inset = if (framed) side * .05f else 0f
+        val artRect = RectF(coverLeft + inset, top + inset, rect.right - inset, rect.bottom - inset)
+        val artRadius = if (framed) radius - inset else radius
+        val clipped = canvas.save()
+        canvas.clipPath(Path().apply { addRoundRect(artRect, artRadius, artRadius, Path.Direction.CW) })
+        val art = snapshot.artwork?.takeUnless { it.isRecycled }
+        paint.color = Color.WHITE
+        if (art != null) canvas.drawBitmap(art, null, artRect, paint)
+        else {
+            paint.color = Color.rgb(28, 32, 40)
+            canvas.drawRect(artRect, paint)
+            textPaint.textSize = side * .40f
+            textPaint.color = Color.WHITE
+            textPaint.textAlign = Paint.Align.CENTER
+            canvas.drawText("♪", rect.centerX(), top + side * .67f, textPaint)
+        }
+        canvas.restoreToCount(clipped)
+        if (framed) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = side * .012f
+            paint.color = Color.argb(35, 255, 255, 255)
+            canvas.drawRoundRect(rect, radius, radius, paint)
+        }
+        paint.style = Paint.Style.FILL
+
+        textPaint.textAlign = if (rtl) Paint.Align.RIGHT else Paint.Align.LEFT
+        textPaint.color = Color.WHITE
+        textPaint.textSize = side * .16f
         val anchorX = if (rtl) textLeft + textWidth else textLeft
         val translated = canvas.save()
         canvas.translate(textLeft, textTop)
         layout.draw(canvas)
         canvas.restoreToCount(translated)
+        textPaint.textSize = side * .12f
         textPaint.color = Color.rgb(220, 224, 232)
         canvas.drawText(detailLine, anchorX, textTop + layout.height + side * .04f + detailHeight * .85f, textPaint)
     }

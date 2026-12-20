@@ -871,6 +871,8 @@
     <string name="settings_cluster_music_horizontal">بطاقة الموسيقى · الموضع الأفقي</string>
     <string name="settings_cluster_music_vertical">بطاقة الموسيقى · الموضع العمودي</string>
     <string name="settings_cluster_music_size">بطاقة الموسيقى · الحجم</string>
+    <string name="settings_cluster_music_backdrop">عرض معلومات المقطع على خلفية</string>
+    <string name="settings_cluster_music_backdrop_description">يرسم مستطيلاً شبه شفاف بزوايا مستديرة حول الغلاف والعنوان والفنان.</string>
     <string name="settings_cluster_music_unknown">فنان غير معروف</string>
     <string name="usb_auto_confirm_title">تأكيد إذن USB تلقائيًا</string>
     <string name="usb_auto_confirm_subtitle">قبول طلب إذن USB في Android تلقائيًا عند توصيل iPhone بالكابل (يتطلب خدمة تسهيل الاستخدام)</string>

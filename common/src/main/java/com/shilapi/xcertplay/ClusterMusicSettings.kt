@@ -12,8 +12,10 @@ internal object ClusterMusicSettings {
     fun x(context: Context) = prefs(context).getInt(PREFIX + "x", 75).coerceIn(5, 95)
     fun y(context: Context) = prefs(context).getInt(PREFIX + "y", 50).coerceIn(5, 95)
     fun size(context: Context) = prefs(context).getInt(PREFIX + "size", 115).coerceIn(50, 150)
+    fun backdrop(context: Context) = prefs(context).getBoolean(PREFIX + "backdrop", false)
     fun saveEnabled(context: Context, value: Boolean) { prefs(context).edit().putBoolean(PREFIX + "enabled", value).apply() }
     fun savePermanent(context: Context, value: Boolean) { prefs(context).edit().putBoolean(PREFIX + "permanent", value).apply() }
+    fun saveBackdrop(context: Context, value: Boolean) { prefs(context).edit().putBoolean(PREFIX + "backdrop", value).apply() }
     fun save(context: Context, key: String, value: Int) {
         require(key in setOf("x", "y", "size"))
         prefs(context).edit().putInt(PREFIX + key, value.coerceIn(if (key == "size") 50..150 else 5..95)).apply()

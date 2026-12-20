@@ -201,7 +201,11 @@ detect or disable peer HUD packages.
 - SurfaceView often ignores `translation`; offset uses layout margins + pivot scale.
 - Cluster music card: WELL shows ~8 s after track change; FULL keeps «Постоянно».
   Default horizontal position is 75% (was 85%). A saved `cluster_music_x` is not
-  overwritten by the new default.
+  overwritten by the new default. «Выводить информацию о треке на подложке»
+  (`cluster_music_backdrop`, default off) draws a semi-transparent rounded plate
+  around the cover, title and artist; the cover's own rim is omitted while the
+  plate is on. In that mode the plate keeps a fixed wider caption column, so its
+  width does not follow the track title. The change applies immediately.
 - OEM `com.desaysv.vehicle.carplayapp` can fight JePlay for hotspot / display —
   installer disables it.
 - Circle map mode is CarLan 721705 only — JePlay must not invent from SMS key 26.

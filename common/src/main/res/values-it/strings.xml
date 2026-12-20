@@ -948,6 +948,8 @@
     <string name="settings_cluster_music_horizontal">Scheda musicale · posizione orizzontale</string>
     <string name="settings_cluster_music_vertical">Scheda musicale · posizione verticale</string>
     <string name="settings_cluster_music_size">Scheda musicale · dimensione</string>
+    <string name="settings_cluster_music_backdrop">Mostra le informazioni del brano su uno sfondo</string>
+    <string name="settings_cluster_music_backdrop_description">Disegna un rettangolo semitrasparente con angoli arrotondati intorno a copertina, titolo e artista.</string>
     <string name="settings_cluster_music_unknown">Artista sconosciuto</string>
     <string name="connection_help_reset_wifi">Un vecchio gruppo Wi-Fi Direct può bloccare questa connessione. Seleziona Reimposta Wi-Fi di CarPlay qui sotto, poi connettiti di nuovo.</string>
     <string name="connection_help_bluetooth_unusable">Questa head unit non può inviare dati Bluetooth all’iPhone. Qui CarPlay wireless non può funzionare. Usa un cavo dati USB.</string>

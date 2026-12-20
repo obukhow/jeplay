@@ -878,6 +878,8 @@
     <string name="settings_cluster_music_horizontal">Tarjeta musical · posición horizontal</string>
     <string name="settings_cluster_music_vertical">Tarjeta musical · posición vertical</string>
     <string name="settings_cluster_music_size">Tarjeta musical · tamaño</string>
+    <string name="settings_cluster_music_backdrop">Mostrar la información de la pista sobre un fondo</string>
+    <string name="settings_cluster_music_backdrop_description">Dibuja un rectángulo semitransparente de esquinas redondeadas alrededor de la portada, el título y el artista.</string>
     <string name="settings_cluster_music_unknown">Artista desconocido</string>
     <string name="connection_help_reset_wifi">Un grupo Wi-Fi Direct anterior puede impedir la conexión. Pulsa Restablecer Wi-Fi de CarPlay abajo y vuelve a conectarte.</string>
     <string name="connection_help_bluetooth_unusable">Esta unidad no puede enviar datos Bluetooth al iPhone. CarPlay inalámbrico no funcionará aquí. Usa un cable USB de datos.</string>

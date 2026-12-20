@@ -931,6 +931,8 @@
     <string name="settings_cluster_music_horizontal">音樂卡片 · 水平位置</string>
     <string name="settings_cluster_music_vertical">音樂卡片 · 垂直位置</string>
     <string name="settings_cluster_music_size">音樂卡片 · 大小</string>
+    <string name="settings_cluster_music_backdrop">在底板上顯示曲目資訊</string>
+    <string name="settings_cluster_music_backdrop_description">在封面、標題和藝人周圍繪製半透明圓角矩形。</string>
     <string name="settings_cluster_music_unknown">未知藝人</string>
     <string name="connection_help_reset_wifi">先前的 Wi-Fi Direct 連線可能阻止新連線。點選下方的「重設 CarPlay Wi-Fi」，再重新連線。</string>
     <string name="connection_help_bluetooth_unusable">此車機的藍牙無法將資料傳送到 iPhone，因此無法使用無線 CarPlay。請使用支援資料傳輸的 USB 線。</string>

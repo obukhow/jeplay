@@ -973,6 +973,8 @@
     <string name="settings_cluster_music_horizontal">音楽カード · 左右位置</string>
     <string name="settings_cluster_music_vertical">音楽カード · 上下位置</string>
     <string name="settings_cluster_music_size">音楽カード · サイズ</string>
+    <string name="settings_cluster_music_backdrop">曲情報を下地の上に表示</string>
+    <string name="settings_cluster_music_backdrop_description">カバー、タイトル、アーティストの周りに半透明の角丸長方形を描きます。</string>
     <string name="settings_cluster_music_unknown">不明なアーティスト</string>
     <string name="connection_help_reset_wifi">以前のWi-Fi Direct接続が残っている可能性があります。下の「CarPlay Wi-Fiをリセット」を選び、再接続してください。</string>
     <string name="connection_help_bluetooth_unusable">この車載端末のBluetoothはiPhoneとデータ通信できません。ワイヤレスCarPlayは利用できないため、データ通信対応のUSBケーブルで接続してください。</string>

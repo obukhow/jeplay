@@ -890,6 +890,8 @@
     <string name="settings_cluster_music_horizontal">Музика · горизонтальне положення</string>
     <string name="settings_cluster_music_vertical">Музика · вертикальне положення</string>
     <string name="settings_cluster_music_size">Музика · розмір</string>
+    <string name="settings_cluster_music_backdrop">Виводити інформацію про трек на підкладці</string>
+    <string name="settings_cluster_music_backdrop_description">Малює напівпрозорий прямокутник зі скругленими кутами навколо обкладинки, назви й виконавця.</string>
     <string name="settings_cluster_music_unknown">Невідомий виконавець</string>
     <string name="connection_help_reset_wifi">Попереднє з’єднання Wi-Fi Direct може заважати підключенню. Натисніть унизу «Скинути Wi-Fi CarPlay» і підключіться знову.</string>
     <string name="connection_help_bluetooth_unusable">Bluetooth цього пристрою не може передавати дані на iPhone. Бездротовий CarPlay тут не працюватиме. Використайте USB-кабель для даних.</string>

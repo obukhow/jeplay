@@ -132,6 +132,63 @@ class ClusterMusicTest {
         assertEquals(95, ClusterMusicSettings.x(context))
         assertEquals(5, ClusterMusicSettings.y(context))
         assertEquals(150, ClusterMusicSettings.size(context))
+        assertFalse(ClusterMusicSettings.backdrop(context))
+        ClusterMusicSettings.saveBackdrop(context, true)
+        assertTrue(ClusterMusicSettings.backdrop(context))
+        ClusterMusicSettings.saveBackdrop(context, false)
+        assertFalse(ClusterMusicSettings.backdrop(context))
+    }
+
+    @Test fun backdropPaintsAPlateAroundTheCoverAndCaption() {
+        ClusterMusicSettings.saveEnabled(context, true)
+        ClusterMusicSettings.savePermanent(context, true)
+        ClusterMusicSettings.saveBackdrop(context, false)
+        val controller = Robolectric.buildActivity(Activity::class.java).setup().visible()
+        val card = ClusterMusicView(controller.get())
+        controller.get().setContentView(card)
+        val art = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(92, 70, 164)) }
+        ClusterMusicState.publish(CarPlayNowPlaying(title = "Wooden Heart", artist = "Giallo"), art); idle()
+        card.measure(View.MeasureSpec.makeMeasureSpec(1280, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(480, View.MeasureSpec.EXACTLY))
+        card.layout(0, 0, 1280, 480)
+        val without = snapshot(card)
+        ClusterMusicSettings.saveBackdrop(context, true); idle()
+        val with = snapshot(card)
+        var plated = 0
+        for (y in 0 until without.height step 2) for (x in 0 until without.width step 2) {
+            if (Color.alpha(without.getPixel(x, y)) == 0 && Color.alpha(with.getPixel(x, y)) > 80) plated++
+        }
+        assertTrue(plated > 200)
+        val side = ClusterMusicView.tileSide(1280, 480, ClusterMusicSettings.size(context))
+        val coverLeft = (1280 * ClusterMusicSettings.x(context) / 100f - side / 2).coerceIn(0f, 1280 - side)
+        val coverTop = (480 * ClusterMusicSettings.y(context) / 100f - side / 2).coerceIn(0f, 480 - side)
+        val rim = with.getPixel((coverLeft + 2).toInt(), (coverTop + side / 2).toInt())
+        assertEquals(Color.rgb(92, 70, 164), Color.rgb(Color.red(rim), Color.green(rim), Color.blue(rim)))
+        var textRight = 0
+        var plateRight = 0
+        for (y in 0 until with.height) for (x in 0 until with.width) {
+            val pixel = with.getPixel(x, y)
+            if (Color.alpha(pixel) > 80) plateRight = maxOf(plateRight, x)
+            if (Color.alpha(pixel) > 180 && Color.red(pixel) > 180 && Color.green(pixel) > 180 && Color.blue(pixel) > 180) {
+                textRight = maxOf(textRight, x)
+            }
+        }
+        assertTrue(textRight < plateRight)
+        val shortPlateRight = plateRight
+        ClusterMusicState.publish(CarPlayNowPlaying(title = "Hi", artist = "A"), art); idle()
+        val short = snapshot(card)
+        var shortRight = 0
+        for (y in 0 until short.height) for (x in 0 until short.width) {
+            if (Color.alpha(short.getPixel(x, y)) > 80) shortRight = maxOf(shortRight, x)
+        }
+        assertEquals(shortPlateRight, shortRight)
+        write(card, "cluster-1280x480-with-backdrop")
+        short.recycle()
+        ClusterMusicSettings.saveBackdrop(context, false); idle()
+        val restored = snapshot(card)
+        assertEquals(without.getPixel(40, 40), restored.getPixel(40, 40))
+        without.recycle(); with.recycle(); restored.recycle()
+        controller.pause().stop().destroy()
     }
 
     @Test fun rendersRealSettingsCompactFullAndRtlWithLargeFontsAndClusterCard() {
@@ -174,6 +231,8 @@ class ClusterMusicTest {
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(9))
         assertEquals(View.VISIBLE, card.visibility)
         write(card, "cluster-1280x480-with-caption")
+        ClusterMusicSettings.saveBackdrop(context, true); idle()
+        write(card, "cluster-1280x480-with-backdrop")
         controller.pause().stop().destroy()
     }
 
@@ -183,10 +242,15 @@ class ClusterMusicTest {
         assertTrue(ClusterMusicView.tileSide(60, 200, 150) <= 60f)
     }
 
-    private fun write(view: View, name: String) {
+    private fun snapshot(view: View): Bitmap {
         assertTrue(view.width > 0 && view.height > 0)
-        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        view.draw(Canvas(bitmap))
+        return Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also {
+            view.draw(Canvas(it))
+        }
+    }
+
+    private fun write(view: View, name: String) {
+        val bitmap = snapshot(view)
         val directory = File("build/reports/cluster-music-ui").apply { mkdirs() }
         File(directory, "$name.png").outputStream().use { assertTrue(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) }
         bitmap.recycle()
