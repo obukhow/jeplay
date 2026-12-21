@@ -19,7 +19,7 @@ in gitignored [`agent_docs/`](../../agent_docs/) — see root [`AGENTS.md`](../.
 | [HUD-CARLAN-PPS.md](HUD-CARLAN-PPS.md) | CarLan event IDs ↔ QNX `/tmp/pps/ivi_service/*` (navi + ADAS/OTA/phone + responses) |
 | [ENHANCED-SIRI.md](ENHANCED-SIRI.md) | Continuous «привет сири» / hey siri (Vosk + Desay fallback) |
 | [SOFTAP-WIRELESS.md](SOFTAP-WIRELESS.md) | Built-in Jaecoo SoftAP, credentials, field failures, reconnect |
-| [OTHER-DECISIONS.md](OTHER-DECISIONS.md) | Compatible video decode, J8 dock safe area, Android Auto, which apps to disable |
+| [OTHER-DECISIONS.md](OTHER-DECISIONS.md) | Compatible video decode, J8 dock safe area, Android Auto, which apps to disable. Wi‑Fi Manager and Automatizator dock notes live in those repos |
 
 Overview of what the overlay ships today: [`../README.md`](../README.md).
 

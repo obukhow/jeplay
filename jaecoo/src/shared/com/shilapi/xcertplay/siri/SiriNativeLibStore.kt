@@ -95,6 +95,18 @@ object SiriNativeLibStore {
         val version = requiredVersion(packId)
         val installed = readInstalled(context)[packId]
         if (installed != version) return false
+        return packFilesPresent(context, packId, version)
+    }
+
+    /**
+     * Required `.so` files for [packId] are on disk. Independent of
+     * `installed.json`, which [downloadRequired] writes only after unzip.
+     */
+    internal fun packFilesPresent(
+        context: Context,
+        packId: String,
+        version: String = requiredVersion(packId),
+    ): Boolean {
         val dir = packDir(context, packId, version)
         if (!dir.isDirectory) return false
         return when (packId) {
@@ -197,7 +209,9 @@ object SiriNativeLibStore {
         Log.i(TAG, "unzipping ${pack.id}@${pack.version} (${zipFile.length()} bytes)")
         unzipFlat(zipFile, dest)
         zipFile.delete()
-        if (!isPackReady(context, pack.id)) {
+        // installed.json is written by downloadRequired after this returns, so
+        // isPackReady() is still false here even when unzip succeeded.
+        if (!packFilesPresent(context, pack.id, pack.version)) {
             throw IllegalStateException("pack ${pack.id}@${pack.version} incomplete after unzip")
         }
     }

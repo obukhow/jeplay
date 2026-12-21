@@ -63,4 +63,15 @@ class SiriNativeLibStoreTest {
         assertTrue(File(dest, "libvosk.so").isFile)
         assertEquals(4, File(dest, "libvosk.so").length())
     }
+
+    @Test fun unzippedFilesArePresentBeforeInstalledJson() {
+        SiriNativeLibStore.rootDir(app).deleteRecursively()
+        val dest = SiriNativeLibStore.packDir(app, "vosk")
+        dest.mkdirs()
+        File(dest, "libvosk.so").writeBytes(byteArrayOf(1, 2, 3, 4))
+        assertTrue(SiriNativeLibStore.packFilesPresent(app, "vosk"))
+        assertFalse(SiriNativeLibStore.isPackReady(app, "vosk"))
+        File(SiriNativeLibStore.rootDir(app), "installed.json").writeText("""{"vosk":"0.3.75"}""")
+        assertTrue(SiriNativeLibStore.isPackReady(app, "vosk"))
+    }
 }

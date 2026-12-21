@@ -20,7 +20,10 @@ object JaecooDockOverlap {
     fun enabled(): Boolean = false
 
     fun fullscreenSafeAreaEnabled(context: Context): Boolean =
-        JaecooSettings.dockFullscreenSafeArea(context)
+        JaecooSettings.dockFullscreenSafeArea(context) || JaecooSettings.dockClimateBar(context)
+
+    fun climateDockEnabled(context: Context): Boolean =
+        JaecooSettings.dockClimateBar(context)
 
     fun applies(
         hideBottomBar: Boolean,
@@ -35,6 +38,24 @@ object JaecooDockOverlap {
         multiWindow: Boolean,
         enabled: Boolean,
     ): Boolean = enabled && !hideBottomBar && !multiWindow
+
+    /**
+     * Climate-in-dock hides the OEM bar, so [hideBottomBar] must not drop the
+     * full-panel safe area. The reserved band is where JePlay draws its own bar.
+     */
+    fun climateDockApplies(
+        hideBottomBar: Boolean,
+        multiWindow: Boolean,
+        climateDock: Boolean,
+    ): Boolean = climateDock && !multiWindow
+
+    fun fullscreenOrClimateApplies(
+        hideBottomBar: Boolean,
+        multiWindow: Boolean,
+        fullscreenSafeArea: Boolean,
+        climateDock: Boolean,
+    ): Boolean = climateDockApplies(hideBottomBar, multiWindow, climateDock) ||
+        fullscreenApplies(hideBottomBar, multiWindow, fullscreenSafeArea)
 
     fun drawsUnderDock(fullscreen: Boolean, overlap: Boolean): Boolean = fullscreen || overlap
 

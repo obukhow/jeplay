@@ -245,6 +245,8 @@
     <string name="settings_j8_dock_overlap_description">Draws CarPlay 20 pixels taller, into the transparent top of the J8 climate bar. Reconnects CarPlay.</string>
     <string name="settings_j8_dock_fullscreen_safe_area">Full screen with a dock safe area</string>
     <string name="settings_j8_dock_fullscreen_safe_area_description">Gives the iPhone the full screen resolution and keeps the dock height as a safe area: the map may extend under the bar, while CarPlay buttons and other controls stay above it. Reconnects CarPlay.</string>
+    <string name="settings_j8_dock_climate_bar">Climate controls in the dock</string>
+    <string name="settings_j8_dock_climate_bar_description">Hides the car climate dock and draws JePlay climate buttons in that band. The dock height stays a safe area, as with full screen and a dock safe area. Long-press a button to rearrange the bar. Reconnects CarPlay.</string>
     <string name="hide_the_status_bar">Hide the status bar</string>
     <string name="hide_top_bar">Hide top bar</string>
     <string name="hotspot_name">Hotspot name</string>

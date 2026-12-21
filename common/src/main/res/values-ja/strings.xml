@@ -231,6 +231,8 @@
     <string name="settings_j8_dock_overlap_description">J8のエアコンバー上部の透明部分までCarPlayを20ピクセル高く描画します。CarPlayを再接続します。</string>
     <string name="settings_j8_dock_fullscreen_safe_area">ドックのセーフエリア付き全画面</string>
     <string name="settings_j8_dock_fullscreen_safe_area_description">iPhoneに画面全体の解像度を渡し、ドックの高さをセーフエリアにします。地図はバーの下まで描けますが、CarPlayのボタンなど操作要素はその上に留まります。CarPlayを再接続します。</string>
+    <string name="settings_j8_dock_climate_bar">ドックでエアコンを操作</string>
+    <string name="settings_j8_dock_climate_bar_description">車載のエアコン用ドックを隠し、その帯にJePlayの操作ボタンを表示します。ドックの高さは「ドックのセーフエリア付き全画面」と同じくセーフエリアのままです。ボタンを長押しするとバーを並べ替えできます。CarPlayを再接続します。</string>
     <string name="hide_the_status_bar">ステータスバーを非表示</string>
     <string name="hide_top_bar">上部バーを非表示</string>
     <string name="hotspot_name">ホットスポット名</string>

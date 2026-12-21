@@ -119,6 +119,17 @@ class JaecooSettingsTest {
         assertFalse(JaecooSettings.dockFullscreenSafeArea(app))
     }
 
+    @Test fun dockClimateBarDefaultsOff() {
+        assertFalse(JaecooSettings.dockClimateBar(app))
+    }
+
+    @Test fun dockClimateBarPersists() {
+        JaecooSettings.setDockClimateBar(app, true)
+        assertTrue(JaecooSettings.dockClimateBar(app))
+        JaecooSettings.setDockClimateBar(app, false)
+        assertFalse(JaecooSettings.dockClimateBar(app))
+    }
+
     @Test fun climateOemComponentPersists() {
         assertEquals(null, JaecooSettings.climateOemComponent(app))
         JaecooSettings.setClimateOemComponent(app, "com.desaysv.svhvac/.MainActivity")

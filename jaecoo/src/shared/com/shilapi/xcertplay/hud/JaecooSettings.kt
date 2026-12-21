@@ -19,6 +19,7 @@ object JaecooSettings {
     private const val KEY_CLIMATE_OEM_COMPONENT = "climate_oem_component"
     private const val KEY_DOCK_OVERLAP_20 = "dock_overlap_20"
     private const val KEY_DOCK_FULLSCREEN_SAFE_AREA = "dock_fullscreen_safe_area"
+    private const val KEY_DOCK_CLIMATE_BAR = "dock_climate_bar"
     /**
      * Map scale inside the well. 100 → window equals the 500×620 well; 85 → window =
      * well / 0.85, so the fixed 500×620 hole shows more map without revealing the frame edges.
@@ -204,6 +205,17 @@ object JaecooSettings {
 
     fun setDockFullscreenSafeArea(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_DOCK_FULLSCREEN_SAFE_AREA, enabled).commit()
+    }
+
+    /**
+     * Hide the OEM climate dock and draw JePlay's own climate bar in that band.
+     * The dock height stays a CarPlay safe area. Off by default.
+     */
+    fun dockClimateBar(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_DOCK_CLIMATE_BAR, false)
+
+    fun setDockClimateBar(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_DOCK_CLIMATE_BAR, enabled).commit()
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

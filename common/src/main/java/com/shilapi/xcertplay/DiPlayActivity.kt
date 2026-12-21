@@ -1970,6 +1970,16 @@ class DiPlayActivity : ComponentActivity(), AppAppearanceOwner {
                 com.shilapi.xcertplay.hud.JaecooSettings.setDockFullscreenSafeArea(this, it)
                 reconnectIfRunning()
             }
+            // JAECOO: hide the OEM dock, keep its safe area, draw the climate bar.
+            toggle(
+                card,
+                getString(R.string.settings_j8_dock_climate_bar),
+                getString(R.string.settings_j8_dock_climate_bar_description),
+                com.shilapi.xcertplay.hud.JaecooSettings.dockClimateBar(this),
+            ) {
+                com.shilapi.xcertplay.hud.JaecooSettings.setDockClimateBar(this, it)
+                reconnectIfRunning()
+            }
             toggle(card, getString(R.string.adapt_pip_resolution), getString(R.string.adapt_pip_resolution_description), AirPlayPersistence.loadAdaptPipResolution(this)) {
                 AirPlayPersistence.saveAdaptPipResolution(this, it)
             }

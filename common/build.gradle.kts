@@ -36,6 +36,7 @@ android {
             java.srcDir("${rootProject.projectDir}/jaecoo/src/common")
             kotlin.srcDir("${rootProject.projectDir}/jaecoo/src/common")
             assets.srcDir("${rootProject.projectDir}/jaecoo/assets")
+            res.srcDir("${rootProject.projectDir}/jaecoo/src/commonRes")
         }
         getByName("test").apply {
             java.srcDir("${rootProject.projectDir}/jaecoo/src/commonTest")

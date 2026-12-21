@@ -238,6 +238,8 @@
     <string name="settings_j8_dock_overlap_description">Рисует CarPlay на 20 пикселей ниже, в прозрачную верхнюю часть панели климата J8. Переподключает CarPlay.</string>
     <string name="settings_j8_dock_fullscreen_safe_area">Полный экран с безопасной зоной дока</string>
     <string name="settings_j8_dock_fullscreen_safe_area_description">Отдаёт iPhone всё разрешение экрана и оставляет высоту дока безопасной зоной: карта может заходить под бар, кнопки и другие элементы CarPlay остаются выше. Переподключает CarPlay.</string>
+    <string name="settings_j8_dock_climate_bar">Управление климатом в доке</string>
+    <string name="settings_j8_dock_climate_bar_description">Отключает системный док климата и рисует кнопки JePlay в этой полосе. Высота дока остаётся безопасной зоной, как при полном экране с безопасной зоной дока. Удерживайте кнопку, чтобы перенастроить бар. Переподключает CarPlay.</string>
     <string name="hide_the_status_bar">Скрыть панель состояния</string>
     <string name="hide_top_bar">Скрыть верхнюю панель</string>
     <string name="hotspot_name">Имя точки доступа</string>

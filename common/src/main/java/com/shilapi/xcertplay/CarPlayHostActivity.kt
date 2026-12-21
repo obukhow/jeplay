@@ -528,7 +528,10 @@ class CarPlayHostActivity : ComponentActivity() {
     private var hideBottomBar = true
     private var dockOverlap20 = false // JAECOO: J8 climate-bar crown
     private var dockFullscreenSafeArea = false // JAECOO: full panel, dock as safe area
+    private var dockClimateBar = false // JAECOO: JePlay climate bar in the dock band
     private var sessionDockFullscreenSafeArea = false // JAECOO
+    private var rememberedDockHeightPx = 0 // JAECOO: live inset drops after the OEM dock is hidden
+    private var oemDockHiddenByClimate = false // JAECOO
     private var temporarySystemBarsEnabled = false
     private var temporarySystemBarsVisible = false
     private val hideTemporarySystemBars = Runnable {
@@ -594,6 +597,7 @@ class CarPlayHostActivity : ComponentActivity() {
             onNightChanged = { night ->
                 darkMode = night
                 if (hostAppearanceResumed) AppAppearanceRuntime.publishHost(this, night)
+                JaecooClimateDockHost.applyNight(JaecooClimateDockLook.current(night)) // JAECOO: climate bar follows the CarPlay picture
                 refreshAppAppearance()
                 paintWaitingScreen()
                 applyClusterTurnOverlay()
@@ -920,6 +924,7 @@ class CarPlayHostActivity : ComponentActivity() {
         hideTopBar = AirPlayPersistence.loadHideTopBar(this)
         hideBottomBar = AirPlayPersistence.loadHideBottomBar(this)
         dockOverlap20 = JaecooDockOverlap.enabled() // JAECOO
+        dockClimateBar = JaecooDockOverlap.climateDockEnabled(this) // JAECOO
         dockFullscreenSafeArea = JaecooDockOverlap.fullscreenSafeAreaEnabled(this) // JAECOO
         temporarySystemBarsEnabled = AirPlayPersistence.loadTemporarySystemBars(this)
         harmanFullscreenEnabled = AirPlayPersistence.loadHarmanFullscreen(this)
@@ -1226,16 +1231,19 @@ class CarPlayHostActivity : ComponentActivity() {
             val savedHideBottomBar = AirPlayPersistence.loadHideBottomBar(this)
             val savedHarmanFullscreen = AirPlayPersistence.loadHarmanFullscreen(this)
             val savedDockOverlap20 = JaecooDockOverlap.enabled() // JAECOO
+            val savedDockClimateBar = JaecooDockOverlap.climateDockEnabled(this) // JAECOO
             val savedDockFullscreenSafeArea = JaecooDockOverlap.fullscreenSafeAreaEnabled(this) // JAECOO
             systemBarsChanged = hideTopBar != savedHideTopBar ||
                 hideBottomBar != savedHideBottomBar ||
                 harmanFullscreenEnabled != savedHarmanFullscreen ||
                 dockOverlap20 != savedDockOverlap20 ||
-                dockFullscreenSafeArea != savedDockFullscreenSafeArea
+                dockFullscreenSafeArea != savedDockFullscreenSafeArea ||
+                dockClimateBar != savedDockClimateBar
             hideTopBar = savedHideTopBar
             hideBottomBar = savedHideBottomBar
             harmanFullscreenEnabled = savedHarmanFullscreen
             dockOverlap20 = savedDockOverlap20
+            dockClimateBar = savedDockClimateBar
             dockFullscreenSafeArea = savedDockFullscreenSafeArea
         }
         maybeStartCarPlay()
@@ -1849,6 +1857,9 @@ class CarPlayHostActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        JaecooClimateDockLook.stop() // JAECOO
+        JaecooClimateDockHost.hide() // JAECOO
+        restoreJaecooOemDock() // JAECOO
         JaecooDockPanel.hide(this, contentRoot) // JAECOO: the panel must not cover the next app
         cancelTemporarySystemBars()
         hostAppearanceResumed = false
@@ -1957,6 +1968,8 @@ class CarPlayHostActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        JaecooClimateDockHost.hide() // JAECOO
+        restoreJaecooOemDock() // JAECOO
         JaecooDockPanel.hide(this, contentRoot) // JAECOO
         mainHandler.removeCallbacks(hideTemporarySystemBars)
         discardLastPicture()
@@ -6548,6 +6561,7 @@ class CarPlayHostActivity : ComponentActivity() {
             }
         }
         root.addView(viewport, index, texture.layoutParams)
+        JaecooClimateDockLook.bind(videoView, fallbackVideoView) // JAECOO: sample the SurfaceView picture
         appendLog(when {
             compatibleVideoDecode ->
                 "Using SurfaceView video output: Jaecoo compatible video decode " +
@@ -6566,17 +6580,36 @@ class CarPlayHostActivity : ComponentActivity() {
         })
     }
 
+    private fun jaecooClimateDockApplies(): Boolean =
+        JaecooDockOverlap.climateDockApplies(
+            hideBottomBar && !isMultiWindowActive(),
+            isMultiWindowActive(),
+            dockClimateBar,
+        ) && !harmanFullscreenEnabled
+
     private fun jaecooDockFullscreenSafeAreaApplies(): Boolean =
-        JaecooDockOverlap.fullscreenApplies(
+        JaecooDockOverlap.fullscreenOrClimateApplies(
             hideBottomBar && !isMultiWindowActive(),
             isMultiWindowActive(),
             dockFullscreenSafeArea,
+            jaecooClimateDockApplies(),
         )
 
     private fun jaecooDockHeightPx(): Int {
         val live = ViewCompat.getRootWindowInsets(window.decorView)
             ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
-        return if (live > 0) live else systemDimension("navigation_bar_height")
+        if (live > 0) rememberedDockHeightPx = live
+        return when {
+            live > 0 -> live
+            rememberedDockHeightPx > 0 -> rememberedDockHeightPx
+            else -> systemDimension("navigation_bar_height")
+        }
+    }
+
+    private fun restoreJaecooOemDock() {
+        if (!oemDockHiddenByClimate) return
+        JaecooOemDockPolicy.apply(this, hide = false)
+        oemDockHiddenByClimate = false
     }
 
     private fun jaecooDockSafeArea(
@@ -6937,14 +6970,16 @@ class CarPlayHostActivity : ComponentActivity() {
         }
         val hideTop = hideTopBar && !multiWindow
         val hideBottom = hideBottomBar && !multiWindow
-        val dockFullscreen = JaecooDockOverlap.fullscreenApplies( // JAECOO
-            hideBottom, multiWindow, dockFullscreenSafeArea,
+        val climateDock = jaecooClimateDockApplies() // JAECOO
+        val hideSystemDock = hideBottom || climateDock // JAECOO: climate bar replaces the OEM dock
+        val dockFullscreen = JaecooDockOverlap.fullscreenOrClimateApplies( // JAECOO
+            hideBottom, multiWindow, dockFullscreenSafeArea, climateDock,
         )
         val dockOverlap = !dockFullscreen && JaecooDockOverlap.applies( // JAECOO
             hideBottom, multiWindow, temporarySystemBarsVisible, dockOverlap20,
         )
         val drawsUnderDock = JaecooDockOverlap.drawsUnderDock(dockFullscreen, dockOverlap)
-        WindowCompat.setDecorFitsSystemWindows(window, if (drawsUnderDock) false else !(hideTop && hideBottom))
+        WindowCompat.setDecorFitsSystemWindows(window, if (drawsUnderDock) false else !(hideTop && hideSystemDock))
         val controller = WindowInsetsControllerCompat(window, window.decorView)
         val peek = temporarySystemBarsVisible && !multiWindow && !harmanFullscreenEnabled
         if (hideTop && !peek) {
@@ -6952,10 +6987,16 @@ class CarPlayHostActivity : ComponentActivity() {
         } else {
             controller.show(WindowInsetsCompat.Type.statusBars())
         }
-        if (hideBottom && !peek) {
+        if (hideSystemDock && !peek) {
             controller.hide(WindowInsetsCompat.Type.navigationBars())
         } else {
             controller.show(WindowInsetsCompat.Type.navigationBars())
+        }
+        if (climateDock && !peek) { // JAECOO
+            JaecooOemDockPolicy.apply(this, hide = true)
+            oemDockHiddenByClimate = true
+        } else {
+            restoreJaecooOemDock()
         }
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -6973,8 +7014,9 @@ class CarPlayHostActivity : ComponentActivity() {
     private fun syncJaecooDockPanel() {
         val multiWindow = isMultiWindowActive()
         val hideBottom = hideBottomBar && !multiWindow
-        val fullscreen = !harmanFullscreenEnabled && JaecooDockOverlap.fullscreenApplies(
-            hideBottom, multiWindow, dockFullscreenSafeArea,
+        val climateDock = jaecooClimateDockApplies()
+        val fullscreen = !harmanFullscreenEnabled && JaecooDockOverlap.fullscreenOrClimateApplies(
+            hideBottom, multiWindow, dockFullscreenSafeArea, climateDock,
         )
         val overlap = !harmanFullscreenEnabled && !fullscreen && JaecooDockOverlap.applies(
             hideBottom, multiWindow, temporarySystemBarsVisible, dockOverlap20,
@@ -6984,6 +7026,11 @@ class CarPlayHostActivity : ComponentActivity() {
             contentRoot,
             JaecooDockOverlap.usesDockPanel(fullscreen, overlap),
         )
+        val climateShown = climateDock && JaecooDockPanel.shown
+        val climateNight = JaecooClimateDockLook.sync(
+            this, climateShown, videoView, fallbackVideoView, jaecooDockHeightPx(), darkMode,
+        ) // JAECOO: dock chrome follows the picture, not only the requested mode
+        JaecooClimateDockHost.sync(this, climateShown, jaecooDockHeightPx(), climateNight)
         insetJaecooDockChrome()
     }
 
@@ -7011,8 +7058,9 @@ class CarPlayHostActivity : ComponentActivity() {
         }
         val multiWindow = isMultiWindowActive()
         val hideBottom = hideBottomBar && !multiWindow
-        val fullscreen = !harmanFullscreenEnabled && JaecooDockOverlap.fullscreenApplies(
-            hideBottom, multiWindow, dockFullscreenSafeArea,
+        val climateDock = jaecooClimateDockApplies()
+        val fullscreen = !harmanFullscreenEnabled && JaecooDockOverlap.fullscreenOrClimateApplies(
+            hideBottom, multiWindow, dockFullscreenSafeArea, climateDock,
         )
         val overlap = !harmanFullscreenEnabled && !fullscreen && JaecooDockOverlap.applies(
             hideBottom, multiWindow, temporarySystemBarsVisible, dockOverlap20,

@@ -26,6 +26,8 @@ object JaecooDockPanel {
 
     val shown: Boolean get() = panel != null
 
+    fun host(): FrameLayout? = panel
+
     fun sync(activity: Activity, content: View?, enabled: Boolean) {
         if (content == null) return
         if (enabled) show(activity, content) else hide(activity, content)

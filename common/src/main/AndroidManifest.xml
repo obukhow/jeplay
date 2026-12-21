@@ -28,7 +28,9 @@
         <package android:name="com.desaysv.ivi.vds.media" />
         <package android:name="com.desaysv.ivi.vds.sms" />
         <package android:name="com.desaysv.ivi.vds.carinfo" />
+        <package android:name="com.desaysv.ivi.vds.rvc" />
         <package android:name="com.desaysv.svhvac" />
+        <package android:name="com.android.systemui" />
         <package android:name="com.android.car.hvac" />
         <package android:name="com.android.settings" />
         <package android:name="com.android.car.settings" />
@@ -44,6 +46,13 @@
         </intent>
         <intent>
             <action android:name="action.desaysv.ivi.vds.carinfo.SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="action.desaysv.ivi.vds.rvc.SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
         </intent>
         <intent>
             <action android:name="com.android.settings.WIFI_TETHER_SETTINGS" />

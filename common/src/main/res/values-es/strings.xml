@@ -227,6 +227,8 @@
     <string name="settings_j8_dock_overlap_description">Dibuja CarPlay 20 píxeles más alto, dentro de la parte transparente superior de la barra de climatización del J8. Reconecta CarPlay.</string>
     <string name="settings_j8_dock_fullscreen_safe_area">Pantalla completa con zona segura del dock</string>
     <string name="settings_j8_dock_fullscreen_safe_area_description">Da al iPhone toda la resolución de la pantalla y reserva la altura del dock como zona segura: el mapa puede entrar bajo la barra, mientras los botones y demás controles de CarPlay se quedan encima. Reconecta CarPlay.</string>
+    <string name="settings_j8_dock_climate_bar">Controles de climatización en el dock</string>
+    <string name="settings_j8_dock_climate_bar_description">Oculta el dock de climatización del coche y dibuja los botones de JePlay en esa franja. La altura del dock sigue siendo zona segura, igual que en pantalla completa con zona segura del dock. Mantén pulsado un botón para reorganizar la barra. Reconecta CarPlay.</string>
     <string name="hide_the_status_bar">Ocultar barra de estado</string>
     <string name="hide_top_bar">Ocultar barra superior</string>
     <string name="hotspot_name">Nombre del punto de acceso</string>

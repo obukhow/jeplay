@@ -14,7 +14,7 @@ updating when we learn more): **[docs/](docs/)**.
 |------|--------|
 | App name / APK | `JePlay` → artifact `JePlay-<versionName>.apk` |
 | `applicationId` | `ru.jeplay.app` (not upstream `com.shihab.diplay`) |
-| `versionName` | `0.2.21.102` — first three digits track DiPlay upstream; **fourth** is the JePlay-only patch |
+| `versionName` | `0.2.21.103` — first three digits track DiPlay upstream; **fourth** is the JePlay-only patch |
 | `versionCode` | `upstreamCode * 100 + jeplayPatch` (e.g. DiPlay `40` → `4013`) |
 
 When merging a new DiPlay release (e.g. `0.2.22` / code `41`), bump the first three
@@ -34,8 +34,8 @@ Full release steps (bump → assemble → FTP → git tag/push): [deploy.md](dep
 Server layout example:
 
 ```text
-jeplay.ru/version.txt          →  0.2.21.102
-jeplay.ru/download/JePlay-0.2.21.102.apk
+jeplay.ru/version.txt          →  0.2.21.103
+jeplay.ru/download/JePlay-0.2.21.103.apk
 jeplay.ru/download/SHA256SUMS.txt   (optional)
 ```
 
@@ -194,6 +194,11 @@ otherwise iOS never sends lane frames.
     and backgrounds may paint under it. The activity window stays clipped at the
     dock, so this layout is shown in an activity panel. Reconnects.
     [docs/OTHER-DECISIONS.md](docs/OTHER-DECISIONS.md)
+20. J8 climate controls in the dock (opt-in, Display): hides the OEM climate dock,
+    keeps the dock height as a CarPlay safe area, and draws the JeHome-style climate
+    bar on a rounded translucent plate that follows the visible CarPlay picture.
+    Long-press a slot to rearrange climate actions or apps.
+    Reconnects. [docs/OTHER-DECISIONS.md](docs/OTHER-DECISIONS.md)
 
 ## In-car audio routing check (nav → headrest)
 

@@ -84,6 +84,11 @@ Not an Android `KeyEvent`. Path: wheel VR →
 - Continuous listen costs CPU; false triggers activate real Siri.
 - Do not put `.so` inside KDoc comments (breaks the Java comment parser).
 - Large model must stay out of git (`jaecoo/jni/vosk-siri/.gitignore`).
+- After unzip, `SiriNativeLibStore` must check extracted `.so` files
+  (`packFilesPresent`). `isPackReady` also requires `installed.json`, which is
+  written only after that check — using `isPackReady` immediately after unzip
+  always fails with `pack vosk@0.3.75 incomplete after unzip` even when
+  `libvosk.so` is already on disk.
 
 ## Source chats
 

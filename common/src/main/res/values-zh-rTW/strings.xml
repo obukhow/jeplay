@@ -227,6 +227,8 @@
     <string name="settings_j8_dock_overlap_description">把 CarPlay 畫高 20 像素，畫進 J8 空調列頂部的透明區域。會重新連線至 CarPlay。</string>
     <string name="settings_j8_dock_fullscreen_safe_area">全螢幕並把 Dock 留作安全區</string>
     <string name="settings_j8_dock_fullscreen_safe_area_description">把完整螢幕解析度交給 iPhone，並把 Dock 高度留作安全區：地圖可以畫到列下，CarPlay 按鈕和其他控制項留在上方。會重新連線至 CarPlay。</string>
+    <string name="settings_j8_dock_climate_bar">在 Dock 中控制空調</string>
+    <string name="settings_j8_dock_climate_bar_description">隱藏車輛空調 Dock，並在該區域繪製 JePlay 空調按鈕。Dock 高度仍作為安全區，與「全螢幕並把 Dock 留作安全區」相同。長按按鈕可重新排列。會重新連線至 CarPlay。</string>
     <string name="hide_the_status_bar">隱藏狀態列</string>
     <string name="hide_top_bar">隱藏頂部狀態列</string>
     <string name="hotspot_name">熱點名稱</string>

@@ -38,6 +38,32 @@ object DesayHvacCodes {
         const val TEMPERATURE = 10
         const val FAN = 12
         const val RECIRC = 8
+        /** Dual-zone: 0 = SYNC on (zones linked), 1 = dual/independent. */
+        const val SYNC_DUAL = 3
+        const val TEMP_PASSENGER = 13
+        const val FRONT_DEFROST_MAX = 24
+        const val FRONT_GLASS_HEAT = 65
+        const val REAR_DEFROST = 80
+    }
+
+    object CarSettingCmd {
+        const val REAR_WINDOW_HEAT = 159
+        const val STEER_WHEEL_HEAT = 160
+    }
+
+    object Fan {
+        const val MIN = 1
+        const val MAX = 7
+    }
+
+    object SyncDual {
+        const val SYNCED = 0
+        const val DUAL = 1
+    }
+
+    object Circulation {
+        const val INTERNAL = 0
+        const val EXTERNAL = 1
     }
 
     object HvacValue {

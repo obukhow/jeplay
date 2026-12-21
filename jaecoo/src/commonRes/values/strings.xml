@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jaecoo_dock_seat_heat_driver">Seat heat (driver)</string>
+    <string name="jaecoo_dock_seat_heat_passenger">Seat heat (passenger)</string>
+    <string name="jaecoo_dock_seat_vent_driver">Seat vent (driver)</string>
+    <string name="jaecoo_dock_seat_vent_passenger">Seat vent (passenger)</string>
+    <string name="jaecoo_dock_steer_heat">Steering heat</string>
+    <string name="jaecoo_dock_rear_window">Rear window heat</string>
+    <string name="jaecoo_dock_front_glass_heat">Windshield heat</string>
+    <string name="jaecoo_dock_front_defrost">Windshield blow</string>
+    <string name="jaecoo_dock_climate_power">Climate on/off</string>
+    <string name="jaecoo_dock_climate_sync">SYNC</string>
+    <string name="jaecoo_dock_recirc">Recirculation</string>
+    <string name="jaecoo_dock_360">360°</string>
+    <string name="jaecoo_dock_360_missing">360° camera unavailable</string>
+    <string name="jaecoo_dock_edit_hint">Tap an icon, then a slot. Long-press an icon to drag it.</string>
+    <string name="jaecoo_dock_edit_hold_hint">Hold to rearrange the dock</string>
+    <string name="jaecoo_dock_done_edit">Done</string>
+    <string name="jaecoo_dock_pick_app">App</string>
+    <string name="jaecoo_dock_clear_slot">Clear</string>
+    <string name="jaecoo_dock_tap_slot">Tap a slot to place it</string>
+    <string name="jaecoo_dock_no_apps">No apps found</string>
+    <string name="jaecoo_dock_app_missing">App not found</string>
+</resources>

@@ -88,9 +88,37 @@ including after that rebuild. On the car the sheet’s save button ended at
 y=574, above the dock at y=610, while the map behind the sheet still
 painted through y=638.
 
+A third opt-in, Display → Climate controls in the dock, hides the OEM climate
+dock while CarPlay is open. The dock height stays a CarPlay safe area, the same
+way as full screen with a dock safe area: the iPhone gets 1920×720, map and
+backgrounds may paint into the reserved band, and CarPlay controls stay above
+it. JePlay draws its own climate bar in that band — dual-zone temperature, fan,
+and the same editable slots as the JeHome launcher bar. The bar sits on a
+rounded translucent plate and follows the CarPlay picture the driver sees:
+a dark picture uses light glyphs on a dark plate, a light picture uses dark
+glyphs on a light plate. The requested CarPlay day/night mode is only the
+fallback until a frame can be read, because the iPhone can stay dark while
+the head unit is still in day mode. Long-press a slot to reassign climate
+actions or apps. Leaving CarPlay restores the OEM dock.
+
+Hiding the navigation bar is what lets a third-party window use 1920×720 on this
+firmware. After the hide, the live navigation inset can drop to 0, so the safe
+area keeps the last measured dock height (or `navigation_bar_height`). The
+picture still uses the activity panel, because the clip can remain until the
+OEM bar actually goes away.
+
 Code: `JaecooSettings.dockOverlap20`, `JaecooSettings.dockFullscreenSafeArea`,
-`JaecooDockOverlap`, `JaecooDockPanel`, thin `// JAECOO:` hooks in
+`JaecooSettings.dockClimateBar`, `JaecooDockOverlap`, `JaecooDockPanel`,
+`JaecooClimateDockBar`, `JaecooClimateDockLook`, `JaecooClimateDockTheme`,
+`JaecooOemDockPolicy`, thin `// JAECOO:` hooks in
 `CarPlayHostActivity`.
+
+The same panel host is the intended full-screen path for Wi‑Fi Manager and
+Automatizator. Those apps are not CarPlay: their panel must stay focusable,
+dialogs and the password or driver-name field must stay above the dock, and
+the bottom inset is the live dock height. Neither app draws under the dock
+yet. Notes: `wifimanager/docs/DOCK-FULLSCREEN.md` and
+`automatizator/docs/DOCK-FULLSCREEN.md`.
 
 ## Android Auto
 

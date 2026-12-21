@@ -3,8 +3,8 @@
 Publish release APKs here using the name from `../version.txt`:
 
 ```text
-../version.txt          →  0.2.21.102
-JePlay-0.2.21.102.apk    →  this folder
+../version.txt          →  0.2.21.103
+JePlay-0.2.21.103.apk    →  this folder
 wifi-version.txt        →  0.1.6
 JePlay-WifiManager-0.1.6.apk
 auto-version.txt        →  0.5.3

@@ -227,6 +227,8 @@
     <string name="settings_j8_dock_overlap_description">يرسم CarPlay أعلى بمقدار 20 بكسل داخل الجزء الشفاف أعلى شريط المناخ في J8. يعيد الاتصال بـ CarPlay.</string>
     <string name="settings_j8_dock_fullscreen_safe_area">ملء الشاشة مع منطقة آمنة للشريط</string>
     <string name="settings_j8_dock_fullscreen_safe_area_description">يعطي iPhone دقة الشاشة كاملة ويبقي ارتفاع الشريط منطقة آمنة: يمكن للخريطة أن تمتد تحت الشريط، بينما تبقى أزرار CarPlay وعناصر التحكم الأخرى فوقه. يعيد الاتصال بـ CarPlay.</string>
+    <string name="settings_j8_dock_climate_bar">التحكم بالمناخ في الشريط</string>
+    <string name="settings_j8_dock_climate_bar_description">يخفي شريط مناخ السيارة ويرسم أزرار JePlay في تلك المساحة. يبقى ارتفاع الشريط منطقة آمنة كما في ملء الشاشة مع منطقة آمنة للشريط. اضغط مطولاً على زر لإعادة ترتيب الشريط. يعيد الاتصال بـ CarPlay.</string>
     <string name="hide_the_status_bar">إخفاء شريط الحالة</string>
     <string name="hide_top_bar">إخفاء الشريط العلوي</string>
     <string name="hotspot_name">اسم نقطة الاتصال</string>

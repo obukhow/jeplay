@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="jaecoo_dock_seat_heat_driver">Подогрев кресла (водитель)</string>
+    <string name="jaecoo_dock_seat_heat_passenger">Подогрев кресла (штурман)</string>
+    <string name="jaecoo_dock_seat_vent_driver">Обдув кресла (водитель)</string>
+    <string name="jaecoo_dock_seat_vent_passenger">Обдув кресла (штурман)</string>
+    <string name="jaecoo_dock_steer_heat">Обогрев руля</string>
+    <string name="jaecoo_dock_rear_window">Обогрев заднего стекла</string>
+    <string name="jaecoo_dock_front_glass_heat">Обогрев лобового</string>
+    <string name="jaecoo_dock_front_defrost">Обдув лобового</string>
+    <string name="jaecoo_dock_climate_power">Климат вкл/выкл</string>
+    <string name="jaecoo_dock_climate_sync">SYNC</string>
+    <string name="jaecoo_dock_recirc">Рециркуляция</string>
+    <string name="jaecoo_dock_360">360°</string>
+    <string name="jaecoo_dock_360_missing">Камеры 360° недоступны</string>
+    <string name="jaecoo_dock_edit_hint">Нажмите иконку, затем слот. Удерживайте иконку, чтобы перетащить.</string>
+    <string name="jaecoo_dock_edit_hold_hint">Удерживайте, чтобы перенастроить док</string>
+    <string name="jaecoo_dock_done_edit">Готово</string>
+    <string name="jaecoo_dock_pick_app">Приложение</string>
+    <string name="jaecoo_dock_clear_slot">Очистить</string>
+    <string name="jaecoo_dock_tap_slot">Нажмите слот, чтобы поставить</string>
+    <string name="jaecoo_dock_no_apps">Приложения не найдены</string>
+    <string name="jaecoo_dock_app_missing">Приложение не найдено</string>
+</resources>
