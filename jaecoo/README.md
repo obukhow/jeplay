@@ -14,7 +14,7 @@ updating when we learn more): **[docs/](docs/)**.
 |------|--------|
 | App name / APK | `JePlay` → artifact `JePlay-<versionName>.apk` |
 | `applicationId` | `ru.jeplay.app` (not upstream `com.shihab.diplay`) |
-| `versionName` | `0.2.21.103` — first three digits track DiPlay upstream; **fourth** is the JePlay-only patch |
+| `versionName` | `0.2.21.104` — first three digits track DiPlay upstream; **fourth** is the JePlay-only patch |
 | `versionCode` | `upstreamCode * 100 + jeplayPatch` (e.g. DiPlay `40` → `4013`) |
 
 When merging a new DiPlay release (e.g. `0.2.22` / code `41`), bump the first three
@@ -34,8 +34,8 @@ Full release steps (bump → assemble → FTP → git tag/push): [deploy.md](dep
 Server layout example:
 
 ```text
-jeplay.ru/version.txt          →  0.2.21.103
-jeplay.ru/download/JePlay-0.2.21.103.apk
+jeplay.ru/version.txt          →  0.2.21.104
+jeplay.ru/download/JePlay-0.2.21.104.apk
 jeplay.ru/download/SHA256SUMS.txt   (optional)
 ```
 
@@ -178,7 +178,8 @@ otherwise iOS never sends lane frames.
 9. `AirPlayPersistence.DEFAULT_OEM_LABEL` → `Jaecoo`; manufacturer/model → `JePlay`; `res/raw/ic_car_home.png`
 10. `mobile/build.gradle.kts` — `ru.jeplay.app`, `0.2.19.x`, APK `archivesName`
 11. `update/*` — jeplay.ru `version.txt` + `download/` instead of GitHub releases
-12. Fresh-install defaults from `jaecoo/assets/diplay-settings-defaults.json` (cluster map/music, FPS 55, `JAECOO_BUILTIN`, …)
+12. Fresh-install defaults from `jaecoo/assets/diplay-settings-defaults.json` (cluster map/music, FPS 30, `JAECOO_BUILTIN`, …)
+    Compatible video requests a keyframe on queue overflow or decoder input timeout.
 13. `WirelessHotspotMode.JAECOO_BUILTIN` + `CarPlayController` SoftAP start via `JaecooSoftApStarter`
 14. Desay audio tags: nav = usage guidance + prefer `BUS02_NAV_GUIDANCE` + DSP nav/VR (do **not** inject stream 62 / `key_source_id=38` from JePlay — that sent guidance to cabin). Media = `USAGE_MEDIA` + stream **60**. Settings channel numbers are ignored. Fresh defaults: audio focus **on**, media-key focus **off**. MediaSession publishes title/artist/**artwork**. iPhone `duckAudio`/`unduckAudio` attenuates media. Details: [docs/AUDIO-MEDIA-NAV.md](docs/AUDIO-MEDIA-NAV.md). Phone/call: [docs/AUDIO-PHONE-CALLS.md](docs/AUDIO-PHONE-CALLS.md) (mic via HFP hold-off; downlink OEM `cp_phone`/BUS03, nav BUS02 fallback)
 15. Enhanced Siri (experimental): **Hey Siri listen** / «Привет, Siri» (on by default). Native `.so` packs from `jeplay.ru/download/libs/`; on-device Vosk model download; OEM Desay MVW fallback (see [docs/ENHANCED-SIRI.md](docs/ENHANCED-SIRI.md)).

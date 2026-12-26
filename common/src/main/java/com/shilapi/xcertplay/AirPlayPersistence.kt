@@ -657,10 +657,18 @@ object AirPlayPersistence {
             .apply()
     }
 
-    fun loadFps(context: Context): Int = AirPlayDisplaySettings.sanitizeFps(
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getInt(KEY_FPS, 55), // JAECOO
-    )
+    // JAECOO: migrate the former bundled rate once. Later explicit choices win.
+    private const val KEY_FPS_MIGRATED = "display_fps_migrated_104"
+
+    fun loadFps(context: Context): Int {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val saved = prefs.getInt(KEY_FPS, 30)
+        if (saved == 55 && !prefs.getBoolean(KEY_FPS_MIGRATED, false)) {
+            saveFps(context, 30)
+            return 30
+        }
+        return AirPlayDisplaySettings.sanitizeFps(saved)
+    }
 
     /** Music buffer for the session's transport. Wireless and wired USB have separate settings. */
     fun loadMediaBufferMillis(context: Context, wireless: Boolean): Int {
@@ -778,6 +786,7 @@ object AirPlayPersistence {
     fun saveFps(context: Context, fps: Int) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putInt(KEY_FPS, AirPlayDisplaySettings.sanitizeFps(fps))
+            .putBoolean(KEY_FPS_MIGRATED, true)
             .apply()
     }
 

@@ -10,14 +10,36 @@ blocky / stalled on this HU. When the setting is on:
 - Always `SurfaceView`
 - Separate output thread at `URGENT_DISPLAY`
 - Release frames immediately (`releaseOutputBuffer(true)`), no smooth pacing
-- No mid-GOP discard / resync / backlog recovery
-- On input stall: skip one frame, do not recreate the codec
+- No proactive backlog reset. On overflow, discard queued frames and wait for a keyframe.
+- On input stall, request a keyframe and skip dependent frames without recreating the codec.
 - `SCALE_TO_FIT` + `KEY_FRAME_RATE`
 
 Code: `JaecooSettings`, video path in `AndroidMediaSink` / `VideoDecodeQueue`,
 UI in `DiPlayActivity`.
 
 Source: [Video decode comparison](90b2d721-aaa2-4aef-9301-c17e5e37565d).
+
+### Phone probe, 2026-12-26
+
+With compatible decode enabled, the 55 fps H.264 request and Qualcomm AVC
+output both measured 2340×1080 with full crop. A screenshot showed stale
+blocks across the launcher. During two speech-recognition windows, main
+rx/shown fps were 54.9/35.2 and 54.3/37.5 with zero recoveries. Receive
+logs showed no sequence gaps. The virtual cluster has separate stats.
+
+The OEM renderer takes the stream dimensions at runtime and sets MediaFormat
+frame-rate to 30. This does not establish the sender rate. Its input queue
+is unbounded. The previous compatible VideoDecodeQueue silently rejected new frames at
+60 pending frames or over 8 MiB. A lost reference could persist until a key
+frame. The observed counters cannot confirm a queue rejection. The new default is 30 fps. On upgrade, 55 fps changes to 30 once. Later explicit choices take precedence.
+The test phone was set to 30 fps with the same canvas. Check `queue overflow`
+for evictions and bytes, `stalls=` for input timeouts, and `keyframe queued`
+for the end of recovery. Keyframe requests are rate limited to one per second.
+
+After installation the phone requested 30 fps and decoded 2340×1080.
+Seven launcher swipes left a clean screenshot on the previously damaged page.
+One active five-second window measured 22.4 received and 22.2 shown fps.
+No overflow or stall was logged. This run did not exercise recovery or Siri.
 
 ## Main-screen height and the J8 climate dock
 

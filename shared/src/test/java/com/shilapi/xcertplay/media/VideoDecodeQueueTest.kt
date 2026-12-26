@@ -34,15 +34,19 @@ class VideoDecodeQueueTest {
         assertNull(queue.poll(0))
     }
 
-    @Test fun compatibleDecodeNeverInjectsResyncOnOverflow() {
-        // Desay-style: keep the GOP; a full queue drops only the newest frame.
-        val queue = VideoDecodeQueue(maxFrames = 2, discardOnOverflow = false)
+    @Test fun overflowCountsEvictionsAndKeepsIncomingKeyframeAfterReset() {
+        val drops = mutableListOf<Int>()
+        val queue = VideoDecodeQueue(maxFrames = 1, maxBytes = 6) { count, _, _ -> drops.add(count) }
+        val idr = VideoJob.Frame(byteArrayOf(0, 0, 0, 1, 0x65, 1))
         queue.offer(VideoJob.Frame(byteArrayOf(1)))
-        queue.offer(VideoJob.Frame(byteArrayOf(2)))
-        queue.offer(VideoJob.Frame(byteArrayOf(3)))
-        assertArrayEquals(byteArrayOf(1), (queue.poll(0) as VideoJob.Frame).nalus)
-        assertArrayEquals(byteArrayOf(2), (queue.poll(0) as VideoJob.Frame).nalus)
+        queue.offer(idr)
+        assertSame(VideoJob.Resync, queue.poll(0))
+        assertSame(idr, queue.poll(0))
+        queue.offer(idr)
+        queue.offer(VideoJob.Frame(ByteArray(7)))
+        assertSame(VideoJob.Resync, queue.poll(0))
         assertNull(queue.poll(0))
+        assertEquals(listOf(1, 2), drops)
     }
 
     @Test fun byteBudgetAlsoTriggersRecoveryAndRejectsOversizedFrame() {

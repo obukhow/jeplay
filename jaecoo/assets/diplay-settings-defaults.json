@@ -33,7 +33,7 @@
       "auto_start_on_boot": false,
       "advanced_audio_channel_mapping": true,
       "hide_byd_call_popup": false,
-      "display_fps": 55,
+      "display_fps": 30,
       "media_buffer_ms": 1000,
       "settings_gesture_fingers": 2,
       "hide_bottom_bar": false,

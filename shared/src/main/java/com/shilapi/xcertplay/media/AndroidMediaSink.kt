@@ -1079,7 +1079,15 @@ private class VideoDecoder(
     private var lastQueuedNanos = 0L
     private var resumedAtNanos = 0L
     private var lastQueuedLocalNanos = 0L
-    private val queue = VideoDecodeQueue(discardOnOverflow = !compatibleVideoDecode)
+    // JAECOO: a lost input can invalidate every subsequent predicted picture.
+    private val overflowDrops = AtomicInteger()
+    private var inputStalls = 0
+    private var awaitingRecovery = false
+    private var skippedUntilKeyFrame = 0
+    private val queue = VideoDecodeQueue { dropped, incoming, pending ->
+        report("queue overflow dropped=$dropped totalDropped=${overflowDrops.addAndGet(dropped)} " +
+            "incomingBytes=$incoming queuedBytes=$pending")
+    }
     @Volatile private var running = true
     @Volatile private var decoder: MediaCodec? = null
     private var outputSurface: Surface? = surface
@@ -1227,7 +1235,9 @@ private class VideoDecoder(
                             lastKeyFrameRequestNs = System.nanoTime()
                             requestKeyFrame()
                         }
-                        is VideoJob.Resync -> recover("video queue overflow")
+                        is VideoJob.Resync -> if (compatibleVideoDecode) {
+                            waitForKeyFrame("video queue overflow")
+                        } else recover("video queue overflow")
                         null -> Unit
                     }
                     if (outputThread == null) decoder?.let(::drainOutput)
@@ -1650,6 +1660,7 @@ private class VideoDecoder(
         if (outputSurface == null) return
         if (annexB.isEmpty()) { recover("invalid video access unit"); return }
         if (!referenceChain.accepts(annexB, config.codec)) {
+            if (awaitingRecovery) skippedUntilKeyFrame++
             requestKeyFrameIfDue()
             return
         }
@@ -1677,8 +1688,7 @@ private class VideoDecoder(
         )
         if (index < 0) {
             if (compatibleVideoDecode) {
-                // Desay drops one frame when input buffers stay unavailable; never rebuild the codec.
-                report("compatible decode: skipped frame; input buffer unavailable")
+                waitForKeyFrame("input buffer unavailable stalls=${++inputStalls}")
                 return
             }
             dropMtkTuning("video decoder input stalled")
@@ -1714,11 +1724,25 @@ private class VideoDecoder(
             }
             codec.queueInputBuffer(index, 0, annexB.size, presentationUs, 0)
             referenceChain.onQueued()
+            if (awaitingRecovery) {
+                report("recovery: keyframe queued skipped=$skippedUntilKeyFrame")
+                awaitingRecovery = false
+                skippedUntilKeyFrame = 0
+            }
         } else {
             recover("video frame exceeded codec input capacity")
             return
         }
         if (outputThread == null) drainOutput(codec)
+    }
+
+    // JAECOO: preserve the running decoder and any IDR already queued after the gap.
+    private fun waitForKeyFrame(reason: String) {
+        awaitingRecovery = true
+        stats.onRecovery()
+        report("recovery: $reason; waiting for keyframe")
+        referenceChain.reset()
+        requestKeyFrameIfDue()
     }
 
     private fun recover(reason: String) {

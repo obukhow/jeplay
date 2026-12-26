@@ -37,11 +37,8 @@ internal class VideoDecodeQueue(
     // Recovery observes sustained backlog; short delayed bursts keep their reference chain.
     private val maxFrames: Int = 60,
     private val maxBytes: Int = 8 * 1024 * 1024,
-    /**
-     * When false (Jaecoo compatible / Desay-style), never discard the queued GOP or inject
-     * [VideoJob.Resync]: a full queue drops only the newest oversized/over-budget frame.
-     */
-    private val discardOnOverflow: Boolean = true,
+    // JAECOO: count actual evictions, including an oversized incoming frame.
+    private val onOverflow: (Int, Int, Long) -> Unit = { _, _, _ -> },
 ) {
     private val jobs = LinkedBlockingQueue<VideoJob>()
 
@@ -61,19 +58,14 @@ internal class VideoDecodeQueue(
 
     @Synchronized fun offer(job: VideoJob) {
         if (job is VideoJob.Frame) {
-            // A single oversized frame is also a lost reference chain.
-            if (job.nalus.size > maxBytes) {
-                if (discardOnOverflow) {
-                    discardFrames()
-                    jobs.offer(VideoJob.Resync)
-                }
-                return
-            }
             val frames = jobs.filterIsInstance<VideoJob.Frame>()
-            if (frames.size >= maxFrames || frames.sumOf { it.nalus.size.toLong() } + job.nalus.size > maxBytes) {
-                if (!discardOnOverflow) return
+            val bytes = frames.sumOf { it.nalus.size.toLong() }
+            val oversized = job.nalus.size > maxBytes
+            if (frames.size >= maxFrames || bytes + job.nalus.size > maxBytes) {
                 discardFrames()
                 jobs.offer(VideoJob.Resync)
+                onOverflow(frames.size + (if (oversized) 1 else 0), job.nalus.size, bytes)
+                if (oversized) return
             }
         }
         jobs.offer(job)
