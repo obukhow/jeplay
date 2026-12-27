@@ -22,6 +22,7 @@ import com.desaysv.ivi.vdb.event.id.carlan.bean.VDNaviAreaDisplay
 internal class DesayClusterBus(
     private val app: Context,
     private val onArea: (Int) -> Unit,
+    private val onSubscribed: () -> Unit,
     private val onDisconnect: () -> Unit,
 ) : ServiceConnection {
     private val main = Handler(Looper.getMainLooper())
@@ -47,13 +48,14 @@ internal class DesayClusterBus(
         if (subscribe(service, endpoint, intArrayOf(VDNaviAreaDisplay.EVENT_ID))) {
             callback = endpoint
             Log.i(TAG, "CarLan subscribe [721705] via IVDBusCallback")
+            onSubscribed()
         } else {
             main.postDelayed(retry, RETRY_MS)
         }
     }
 
     fun publish(event: VDEvent): Boolean =
-        remote?.let { client.transactPublish(it, event) } ?: false
+        remote?.takeIf { callback != null }?.let { client.transactPublish(it, event) } ?: false
 
     fun close() {
         main.removeCallbacks(retry)

@@ -84,6 +84,46 @@ class JaecooClusterNaviPresenceTest {
         connection.onServiceConnected(name, service)
         presence.setAreaLayoutListener { layouts += it }
         presence.setCarPlayOwnsClusterMap(true)
+        assertAvailability(true)
+        events.clear()
+    }
+
+    private fun assertAvailability(available: Boolean) {
+        assertEquals(listOf(721699), events.map { it.id })
+        @Suppress("DEPRECATION")
+        val cluster = events.single().payload!!.getParcelable<VDNaviDisplayCluster>("data")!!
+        assertEquals(available.toString(), cluster.displayCluster)
+        assertEquals("false", cluster.requestDisplayNaviArea)
+    }
+
+    private fun detachMap() {
+        presence.setCarPlayOwnsClusterMap(false)
+        assertAvailability(false)
+        events.clear()
+    }
+
+    @Test fun `attach after a negative well reply announces readiness once without selecting an area`() {
+        detachMap()
+        request(9)
+        advance(400)
+        assertNegativeAnswer()
+        events.clear()
+        presence.setCarPlayOwnsClusterMap(true)
+        presence.setCarPlayOwnsClusterMap(true)
+        presence.start(app)
+        advance(1000)
+        assertAvailability(true)
+        assertTrue(layouts.isEmpty())
+    }
+
+    @Test fun `window attached before subscription waits for the callback endpoint`() {
+        presence.stop()
+        events.clear()
+        presence.start(app)
+        presence.setCarPlayOwnsClusterMap(true)
+        assertTrue(events.isEmpty())
+        connection.onServiceConnected(name, service)
+        assertAvailability(true)
     }
 
     @After fun tearDown() {
@@ -180,13 +220,15 @@ class JaecooClusterNaviPresenceTest {
         request(10)
         presence.setCarPlayOwnsClusterMap(false)
         assertNegativeAnswer()
+        events.clear()
         presence.setCarPlayOwnsClusterMap(true)
         advance(500)
-        assertNegativeAnswer()
+        assertAvailability(true)
+        assertTrue(layouts.isEmpty())
     }
 
     @Test fun `first well request is not lost while the window attaches`() {
-        presence.setCarPlayOwnsClusterMap(false)
+        detachMap()
         request(9)
         advance(250)
         presence.setCarPlayOwnsClusterMap(true)
@@ -196,7 +238,7 @@ class JaecooClusterNaviPresenceTest {
     }
 
     @Test fun `without a map only a negative result is returned`() {
-        presence.setCarPlayOwnsClusterMap(false)
+        detachMap()
         request(10)
         advance(400)
         assertNegativeAnswer()
@@ -224,7 +266,7 @@ class JaecooClusterNaviPresenceTest {
         presence.setCarPlayOwnsClusterMap(true)
         request(9, old)
         advance(1000)
-        assertTrue(events.isEmpty())
+        assertAvailability(true)
         request(9)
         advance(400)
         assertEquals(listOf(10, 9), layouts)
@@ -236,7 +278,7 @@ class JaecooClusterNaviPresenceTest {
         connection.onServiceConnected(name, service)
         request(10, code = 1)
         advance(500)
-        assertTrue(events.isEmpty())
+        assertAvailability(true)
         request(9)
         advance(400)
         assertEquals(listOf(9), layouts)

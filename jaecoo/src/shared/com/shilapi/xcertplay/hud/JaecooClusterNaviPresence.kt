@@ -35,7 +35,7 @@ object JaecooClusterNaviPresence {
 
     fun start(context: Context) {
         if (bus == null) {
-            bus = DesayClusterBus(context.applicationContext, ::onAreaRequest) {
+            bus = DesayClusterBus(context.applicationContext, ::onAreaRequest, ::announceIfReady) {
                 cancelRequests()
                 announced = false
             }
@@ -58,7 +58,9 @@ object JaecooClusterNaviPresence {
         if (owns == carPlayOwnsClusterMap) return
         carPlayOwnsClusterMap = owns
         lastAnswer = null
-        if (!owns) {
+        if (owns) {
+            announceIfReady()
+        } else {
             // Finish a live request before dropping its window. An old FULL must
             // neither keep the instrument waiting nor reopen a replacement window.
             val area = pendingArea
@@ -70,6 +72,14 @@ object JaecooClusterNaviPresence {
             }
         }
         Log.i(TAG, "carPlayOwnsClusterMap=$owns")
+    }
+
+    // The instrument may still have our negative reply from before CarPlay attached.
+    // A pending request already carries availability in its ordered area + cluster reply.
+    private fun announceIfReady() {
+        if (!carPlayOwnsClusterMap || announced || pendingArea != null) return
+        announced = publishCluster(true)
+        if (announced) Log.i(TAG, "CarLan map ready DisplayCluster=true")
     }
 
     /** A newer meter close or non-map request supersedes even a scheduled FULL. */

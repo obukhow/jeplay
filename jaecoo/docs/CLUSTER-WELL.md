@@ -30,8 +30,12 @@ As soon as JePlay opens (home screen) with cluster map enabled, `JaecooClusterPl
 binds the meter and CarLan listeners **without** a Presentation on display #2.
 
 `CarPlayHostActivity.ensureClusterPresentation` attaches the real map window.
-Only a real map window can answer `DisplayCluster=true`. Attaching a window,
-restarting HUD guidance or reconnecting CarLan does not send an area response.
+Once both a real map window and the ordinary 721705 subscription are ready,
+publish 721699 (`DisplayCluster=true`, `RequestDisplayNaviArea=false`) once.
+This updates a negative reply sent before CarPlay connected, even if the driver
+stays in the well. Repeat on CarLan resubscription. If a request is pending,
+its ordered 721702 → 721699 reply carries availability instead. Attaching
+a window alone never selects WELL or FULL.
 Launcher sharing or the centre-screen card can request the CarPlay map stream
 while the cluster map is off; that path does not start this placeholder and
 does not answer `DisplayCluster=true`.
