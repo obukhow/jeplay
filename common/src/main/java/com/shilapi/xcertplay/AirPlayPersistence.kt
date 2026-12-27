@@ -893,6 +893,7 @@ object AirPlayPersistence {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_LAUNCHER_MAP_SHARING, false)
 
     fun saveLauncherMapSharing(context: Context, enabled: Boolean) {
+        if (!enabled) LauncherMapStream.clear(context) // JAECOO: reset the virtual map.
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_LAUNCHER_MAP_SHARING, enabled).apply()
     }
 

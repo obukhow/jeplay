@@ -9,7 +9,7 @@ DiPlay can put CarPlay information on a launcher's home screen in four ways:
 | [Embedded map](#3-embedded-live-map-for-launcher-developers) | The live CarPlay map inside the launcher's own layout | Launchers that add support for it | Launcher code, Android 11+ |
 | [Home-screen bubble](#4-home-screen-bubble) | The DiPlay icon as a shortcut back to CarPlay | Any launcher, including ones that list only their own cards | Display over other apps |
 
-The live map is CarPlay's instrument-cluster map: the map the iPhone draws for the dashboard. **CarPlay map on instrument cluster** only decides whether that map is drawn on the cluster. The centre-screen card asks for the same stream when **Dashboard map on the centre screen** is on, and a launcher can receive it when **Share the live map with other launchers** is on. Either of those can request the stream while the cluster map stays off. With the cluster map off, DiPlay asks for a 16:9 stream and draws nothing on the cluster.
+The live map is CarPlay's instrument-cluster map: the map the iPhone draws for the dashboard. **CarPlay map on instrument cluster** only decides whether that map is drawn on the cluster. The centre-screen card asks for the same stream when **Dashboard map on the centre screen** is on, and a launcher can receive it when **Share the live map with other launchers** is on. Either of those can request the stream while the cluster map stays off. With the cluster map off, DiPlay defaults to a 16:9 stream and draws nothing on the cluster.
 
 Why the live map is not a widget: Android widgets are drawn by the launcher from a fixed set of views (text, images, buttons, lists). An app cannot run a video decoder inside another app's widget. So the widget shows text and arrows, and the live map needs the card or the embedding protocol.
 
@@ -86,9 +86,25 @@ Service action: `com.shihab.diplay.action.EMBED_MAP`. The package differs betwee
 | DiPlay → launcher | `102` STREAM_STATE | `streamActive` (boolean) | The map started or stopped |
 | DiPlay → launcher | `199` ERROR | `error`: `disabled`, `unsupported` or `bad_request` | The map cannot be shown |
 
+JePlay accepts an optional nested Bundle on ATTACH. Add this inside the existing message data builder before connecting CarPlay.
+
+```kotlin
+putBundle("streamConfig", Bundle().apply {
+    putInt("widthPixels", 1600)
+    putInt("heightPixels", 600)
+    putInt("scalePercent", 100)
+    putInt("markerXPercent", 50)
+    putInt("markerYPercent", 65)
+})
+```
+
+The last explicit request is saved across restarts and applies at the next CarPlay connection. Reconnect if already connected. All virtual mirrors including the centre card share one stream. Physical cluster output takes precedence. ATTACH without this bundle keeps the saved request. An empty bundle or switching sharing off resets it. Top-level width and height and RESIZE only size the view.
+
+Missing fields use defaults of 1280 × 720, 100%, and 50% on each axis. Width must be 320–3840 px and height 240–2160 px before and after scaling. Scale (25–150%) multiplies both dimensions, rounded to multiples of eight preserving aspect as closely as possible. Marker coordinates set the safe-area centre in percent from left and top (5–95). Invalid values return `bad_request` and preserve the previous request.
+
 Turning sharing off releases every attached map and sends `ERROR` with `disabled` to its launcher. Treat this as a detach. Enabling sharing again requires a fresh `ATTACH`; old views do not reconnect automatically.
 
-The map keeps the shape of the stream DiPlay negotiated. With the cluster map on, that is usually the cluster panel, often 8:3. With the cluster map off, the stream is 16:9. If your view has another shape, DiPlay fills it and crops the edges, keeping the car position near the centre. While there is no map, the view shows a "waiting" text. A tap on the map opens CarPlay.
+The map keeps the shape of the stream DiPlay negotiated. With the cluster map on, that is usually the cluster panel, often 8:3. With the cluster map off, the stream defaults to 16:9. If your view has another shape, DiPlay fills it and crops the edges, keeping the car position near the centre. While there is no map, the view shows a "waiting" text. A tap on the map opens CarPlay.
 
 ### Steps
 

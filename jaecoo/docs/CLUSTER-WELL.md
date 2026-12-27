@@ -256,3 +256,10 @@ detect or disable peer HUD packages.
   the parked car, shipped in v0.2.21.99.
 - [ ] Harden dual-HUD coexistence (or document “disable peer HUD”) if users keep
       another CarLan presence app installed alongside JePlay.
+
+### Virtual map for launchers
+
+[ATTACH streamConfig](../../docs/LAUNCHER_INTEGRATION.md#3-embedded-live-map-for-launcher-developers)
+sets the shared virtual stream 111 geometry at the next negotiation. LauncherMapStream
+persists the last explicit request until sharing is disabled. The host publishes the
+rounded stream aspect to both mirrors. Physical panel sizing stays independent.

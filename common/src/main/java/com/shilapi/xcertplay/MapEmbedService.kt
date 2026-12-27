@@ -92,12 +92,17 @@ class MapEmbedService : Service() {
             refuse(client, caller, error)
             return
         }
-        embeds.remove(client.binder)?.release()
         val display = getSystemService(DisplayManager::class.java)?.getDisplay(data.getInt(KEY_DISPLAY_ID))
         if (display == null) {
             send(client, MSG_ERROR, Bundle().apply { putString(KEY_ERROR, ERROR_BAD_REQUEST) })
             return
         }
+        // JAECOO: optional virtual stream settings for the next negotiation.
+        if (!LauncherMapStream.accept(this, data)) {
+            refuse(client, caller, ERROR_BAD_REQUEST)
+            return
+        }
+        embeds.remove(client.binder)?.release()
         val embed = Embed(
             createDisplayContext(display), client, "launcher:${nextId++}",
             data.getBinder(KEY_HOST_TOKEN)!!, display, data.getInt(KEY_WIDTH), data.getInt(KEY_HEIGHT),
